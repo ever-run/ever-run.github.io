@@ -38,10 +38,21 @@ function gate(join){const g=G();g.hidden=false;g.innerHTML=`<div class="gb"><h1>
  g.querySelector('form').onsubmit=async e=>{e.preventDefault();const n=$('gn').value.trim(),p=$('gp').value,b=g.querySelector('.go');if(!n)return m('이름을 넣어 주세요.');if(!/^\d{4}$/.test(p))return m(MSG.pin_format());if(join&&p!==$('gq').value)return m('비밀번호 두 개가 서로 달라요.');b.disabled=true;m('');
   try{const r=await rpc(join?'join':'login',{p_name:n,p_pin:p});if(r.error){m(say(r));b.disabled=false;return}token=r.token;LS.set('rw-token',token);enter()}catch{m('연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.');b.disabled=false}}}
 function wait(name){const g=G();g.hidden=false;g.innerHTML=`<div class="gb"><h1>EVER-RUN</h1><h2></h2><p>운영자에게 가입했다고 알려 주세요. 승인되면 이 화면이 저절로 바뀌어요.</p><button class="go" id="gr">다시 확인</button><button id="gx">다른 이름으로 들어가기</button></div>`;g.querySelector('h2').textContent=name+'님, 승인을 기다리고 있어요.';document.getElementById('gr').onclick=enter;document.getElementById('gx').onclick=logout;clearTimeout(timer);timer=setTimeout(enter,30000)}
+/* 가입 신청 알림: 운영자와 부운영자가 이 기기에서 켜고 끈다. 다른 회원이 이 기기로 들어오면 꺼진다 */
+const lead=()=>me?.role==='admin'||me?.role==='sub',pushOK=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const push={st:'',cb:null,set(v){if(v!==push.st){push.st=v;push.cb?.()}},
+ async sub(){const g=await navigator.serviceWorker.getRegistration();return g?await g.pushManager.getSubscription():null},
+ async sync(){try{if(!pushOK())return push.set('none');const s=await push.sub();if(!lead()){if(s)await push.off();return}
+  push.set(Notification.permission==='denied'?'denied':s&&(await call('push',{p_act:'has',p_sub:{endpoint:s.endpoint}})).on?'on':'off')}catch{push.set('off')}},
+ async on(){if(await Notification.requestPermission()!=='granted'){push.set(Notification.permission==='denied'?'denied':'off');return false}
+  const{key}=await call('push',{p_act:'key'});if(!key)throw new Error('no_key');await navigator.serviceWorker.register('sw.js');const g=await navigator.serviceWorker.ready;
+  await(await g.pushManager.getSubscription())?.unsubscribe();
+  const s=(await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})).toJSON();await call('push',{p_act:'on',p_sub:{endpoint:s.endpoint,p256dh:s.keys.p256dh,auth:s.keys.auth}});push.set('on');return true},
+ async off(){if(!pushOK())return;const s=await push.sub();if(s){await call('push',{p_act:'off',p_sub:{endpoint:s.endpoint}}).catch(()=>{});await s.unsubscribe()}push.set('off')}};
 let done;const ready=new Promise(r=>done=r);
 async function enter(){clearTimeout(timer);let r;try{r=await pull()}catch{const g=G();g.hidden=false;g.innerHTML='<div class="gb"><h1>EVER-RUN</h1><p>연결하지 못했어요. 인터넷을 확인해 주세요.</p><button class="go" id="gr">다시 연결</button></div>';document.getElementById('gr').onclick=enter;return}
- if(r.status==='ok'){G().hidden=true;G().innerHTML='';tick();return done()}if(r.status==='pending')return wait(r.name);token=null;LS.set('rw-token',null);gate()}
-async function logout(){try{await call('logout')}catch{}LS.set('rw-token',null);location.reload()}
+ if(r.status==='ok'){G().hidden=true;G().innerHTML='';tick();push.sync();return done()}if(r.status==='pending')return wait(r.name);token=null;LS.set('rw-token',null);gate()}
+async function logout(){try{await push.off()}catch{}try{await call('logout')}catch{}LS.set('rw-token',null);location.reload()}
 document.addEventListener('DOMContentLoaded',()=>{if(/KAKAOTALK/i.test(navigator.userAgent))location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);
  if(!C.url){G().hidden=false;G().innerHTML='<div class="gb"><h1>EVER-RUN</h1><p>아직 준비 중이에요.</p></div>';return}token?enter():gate()});
-return{ready,db,dl,call,say,logout,newId,get me(){return me},async refresh(){await pulling?.catch(()=>{});ver=null;return pull()},onCrew:f=>{crewSubs.add(f);if(crew)f(crew)},once:f=>onceSubs.add(f),onError:f=>errSubs.add(f)}})();
+return{ready,db,dl,call,say,push,logout,newId,get me(){return me},async refresh(){await pulling?.catch(()=>{});ver=null;return pull()},onCrew:f=>{crewSubs.add(f);if(crew)f(crew)},once:f=>onceSubs.add(f),onError:f=>errSubs.add(f)}})();
