@@ -383,7 +383,7 @@ async function digImgs(o,H){await fonts();const{F,N,T,box,big,o:O,b,end}=sns(H,o
  if(o.g){y+=sh?80:50;T('목표',70,y,'500 32px '+F,'#44587f');T(`${km(o.g)}km 중 ${Math.round(o.x.km/o.g*100)}%`,1010,y,'700 36px '+F,'#0b1f5c','right');box(70,y+16,940,18,9,'#0b1f5c22');const q=Math.min(1,o.x.km/o.g);if(q)box(70,y+16,Math.max(18,940*q),18,9,'#c4122f');y+=34}
  const top=Math.max(y+(sh?40:24),b-(sh?760:560)),h=b-top;box(40,top,1000,h,28,'#fff');
  if(Y){const mx=Math.max(1,...o.by.values()),W=940/12,B=b-64;for(let i=1;i<=12;i++){const v=o.by.get(i)||0,X=70+(i-1)*W,z=v/mx*(h-150);if(v){box(X+9,B-z,W-18,z,8,'#c4122f');T(k1(Math.round(v)),X+W/2,B-z-12,'700 34px '+N,'#241614','center',W-4)}T(String(i),X+W/2,b-22,'500 28px '+F,'#6d5a56','center')}}
- else{const[yy,m]=o.K.split('-').map(Number),off=(new Date(yy,m-1,1).getDay()+6)%7,n=new Date(yy,m,0).getDate(),W=952/7,R=Math.ceil((off+n)/7),C=(h-76)/R;[...'월화수목금토일'].forEach((w,i)=>T(w,64+i*W+W/2,top+44,'500 26px '+F,'#6d5a56','center'));
+ else{const[yy,m]=o.K.split('-').map(Number),off=new Date(yy,m-1,1).getDay(),n=new Date(yy,m,0).getDate(),W=952/7,R=Math.ceil((off+n)/7),C=(h-76)/R;[...WD].forEach((w,i)=>T(w,64+i*W+W/2,top+44,'500 26px '+F,'#6d5a56','center'));
   for(let i=1;i<=n;i++){const q=off+i-1,X=64+q%7*W,Q=top+60+(q/7|0)*C,v=o.by.get(i);box(X+4,Q+3,W-8,C-6,12,v?'#ffc994':'#f7f1ef');const ink='#241614';T(String(i),X+16,Q+30,'500 22px '+F,v?ink:'#6d5a56');if(v)T(k1(v),X+W/2+8,Q+C/2+18,`700 ${Math.min(46,C*.62)}px `+N,ink,'center',W-40)}}
  return[await end()]}
 /* 화면 */
@@ -420,8 +420,8 @@ function render(){if(!db)return;if(S.tab==='mem'&&!lead())S.tab='my';if(S.tab===
  else if(S.tab==='month'){const rs=pick(S.month);x=sum(rs);c=x.km;g=goals.month;const[y,m]=S.month.split('-').map(Number);
   $('ttl').textContent=`${y}년 ${m}월`;$('cap').textContent=g?goalTxt('',c,g).trim():'';
   $('figs').innerHTML=fig([['달리기',x.n+'회'],['시간',x.sec?hms(x.sec):'–'],['평균 페이스',x.pace],['보강',dailyOn()?new Set(rs.filter(r=>r.type==='strength'&&!r.plan).map(r=>r.date)).size+'/'+new Date(y,m,0).getDate()+'일':x.st+'회']]);
-  const off=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate();
-  h=`<section><div class="cal">${[...'월화수목금토일'].map(d=>`<div class="wd">${d}</div>`).join('')}${'<div></div>'.repeat(off)}${[...Array(n)].map((_,i)=>cell(S.month+'-'+p2(i+1))).join('')}</div>${mission(S.month)}</section>${mGoal(c)}<div class="two">${wait||rs.some(x=>!x.daily)?`<section><h2>이달 기록</h2>${list(rs.filter(x=>!x.daily),true,'기록을 불러오는 중이에요.')}</section>`:''}${mv2(rs)}</div>`}
+  const off=new Date(y,m-1,1).getDay(),n=new Date(y,m,0).getDate();
+  h=`<section><div class="cal">${[...WD].map(d=>`<div class="wd">${d}</div>`).join('')}${'<div></div>'.repeat(off)}${[...Array(n)].map((_,i)=>cell(S.month+'-'+p2(i+1))).join('')}</div>${mission(S.month)}</section>${mGoal(c)}<div class="two">${wait||rs.some(x=>!x.daily)?`<section><h2>이달 기록</h2>${list(rs.filter(x=>!x.daily),true,'기록을 불러오는 중이에요.')}</section>`:''}${mv2(rs)}</div>`}
  else if(S.tab==='race'){for(const x of races)if(/^\d{4}-/.test(x.date))need(+x.date.slice(0,4));const v=raceView();h=v.h;x={km:v.n};c=g=0}
  else if(S.tab==='my'){const Y=+today().slice(0,4),rs=pick(Y+'-');x=sum(rs);c=g=0;$('ttl').textContent='My Page';$('cap').textContent='';$('figs').innerHTML='';h=myPage()}
  else{const rs=pick(S.year+'-');x=sum(rs);c=x.km;g=0;const pr=sum(pick(S.year-1+'-'));
