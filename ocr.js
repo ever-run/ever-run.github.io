@@ -52,7 +52,9 @@ const KIND=[[/트레드밀|treadmill/i,'트레드밀'],[/트레일|trail/i,'트�
 /* 화면 맨 위 상태 표시줄(시계, 배터리)은 뺀다 */
 const body=p=>p.lines.map(l=>({...l,t:fix(l.t)})).filter(l=>!(l.y1<p.W*.09&&p.H>p.W*1.4));
 function one(L,today){const txt=L.map(l=>l.t).join('\n'),o={type:'run',date:'',start:'',km:null,sec:null,hr:null,max:null,cad:null,elev:null,kcal:null,unsure:''};
- for(const l of L){o.date||=date(l.t,today);o.start||=clock(l.t)}
+ for(const l of L){o.date||=date(l.t,today,true);o.start||=clock(l.t)}
+ /* 어제나 요일만 있으면 오늘을 기준으로 셈하므로, 예전에 찍은 캡처는 틀릴 수 있다 */
+ if(!o.date){for(const l of L)o.date||=date(l.t,today);o.rel=!!o.date}
  let pace=null;for(const l of L){const m=l.t.match(/(?<!\d)(\d{1,2})'\s?(\d\d)(?!\d)/)||l.t.match(/(?<![\d:])(\d{1,2}):(\d\d)\s?(?:\/|per)\s?k?m/i);if(m&&+m[1]>=2&&+m[1]<16){pace=+m[1]*60+ +m[2];if(/평균|avg|average/i.test(l.t))break}}
  pace??=near(L,LAB.pace,t=>{const m=t.match(/(?<![\d:])(\d{1,2}):(\d\d)(?![:\d])/);return m&&+m[1]>=2&&+m[1]<16?secs(m[1]+':'+m[2]):null},/최고|최대|best|max/i)?.v??null;
  const T=[];for(const l of L){if(/오전|오후|\b[ap]m\b/i.test(l.t))continue;for(const m of l.t.matchAll(/(?<![\d:.])(\d{1,2}(?::\d\d){1,2})(?![\d:]|\s?\/)/g)){const v=secs(m[1]);if(v>=60&&m[1].split(':').slice(1).every(x=>+x<60))T.push({v,h:l.y1-l.y0})}for(const m of l.t.matchAll(/(?:(\d{1,2})\s?(?:시간|h)\s?)?(\d{1,2})\s?(?:분|m)\s?(\d{1,2})\s?(?:초|s)/g))T.push({v:(+m[1]||0)*3600+ +m[2]*60+ +m[3],h:l.y1-l.y0})}
@@ -79,7 +81,7 @@ function runs(ps,today){const out=[],note=[];let bad=0,last=null;for(const p of 
    /* 거리가 없는 화면은 바로 앞 활동의 나머지 화면으로 본다 */
    if(!o.km){if(last&&!last.list&&['hr','max','cad','elev','kcal','date'].some(k=>o[k])&&(!o.date||!last.date||o.date===last.date)){for(const k of EXTRA)last[k]??=o[k],last[k]||=o[k]}else bad++;continue}
    const same=last&&!last.list&&!o.list&&Math.abs(last.km-o.km)<.06&&(!last.date||!o.date||last.date===o.date);if(same)for(const k of EXTRA)last[k]||=o[k];else out.push(last=o)}}
- for(const o of out){const u=[];if(!o.sec)u.push('시간을 못 읽었어요');else if(o.pace&&Math.abs(o.sec/o.km-o.pace)>15)u.push('거리와 시간이 페이스와 맞지 않아요');if(o.q<4)u.push('거리가 맞는지 봐 주세요');o.unsure=u.join('. ')}
+ for(const o of out){const u=[];if(o.rel)u.push('날짜가 어제나 요일로만 나와서 오늘을 기준으로 넣었어요. 예전에 찍은 화면이면 날짜를 고쳐 주세요');if(!o.sec)u.push('시간을 못 읽었어요');else if(o.pace&&Math.abs(o.sec/o.km-o.pace)>15)u.push('거리와 시간이 페이스와 맞지 않아요');if(o.q<4)u.push('거리가 맞는지 봐 주세요');o.unsure=u.join('. ')}
  if(bad)note.push(`${bad}장에서는 거리를 찾지 못했어요. 거리가 크게 보이는 화면을 올리거나 직접 입력해 주세요.`);return{activities:out,note:[...new Set(note)].join(' ')}}
 /* 대회 */
 const DS=[[/(?:42\.\d+|[풀폴둘포]\s?[코고]스|\bfull\b|(?<![가-힣])풀(?![가-힣]))/i,'full'],[/(?:21\.\d+|하프|\bhalf\b)/i,'half'],[/(?<![\d.])10\s?(?:km|k\b)/i,'10k'],[/(?<![\d.])5\s?(?:km|k\b)/i,'5k']],LIM={full:[7200,28800],half:[3500,14400],'10k':[1560,7200],'5k':[760,3600]};
