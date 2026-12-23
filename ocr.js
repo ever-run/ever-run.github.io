@@ -1,0 +1,98 @@
+/* 폰 안에서 스크린샷 글자를 읽어 달리기와 대회 기록으로 바꾼다. 사진은 밖으로 나가지 않는다 */
+window.OCR=(()=>{
+let worker=null;const err=(m,code)=>Object.assign(new Error(m),{code});
+const base=()=>new URL('ocr/',document.baseURI).href;
+const load=()=>new Promise((ok,no)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=base()+'tesseract.min.js';s.onload=ok;s.onerror=()=>{s.remove();no(err('load'))};document.head.append(s)});
+/* 한글은 한글 모델이, 숫자와 단위는 영문 모델이 훨씬 잘 읽어서 둘 다 돌려 합친다 */
+const getWorker=()=>worker??=(async()=>{await load();return Promise.all(['kor','eng'].map(async l=>{const w=await Tesseract.createWorker(l,1,{workerPath:base()+'worker.min.js',corePath:base(),langPath:base().replace(/\/$/,''),workerBlobURL:false});await w.setParameters({tessedit_pageseg_mode:'11'});return w}))})().catch(e=>{worker=null;throw e});
+async function prep(file,big){let b;try{b=await createImageBitmap(file)}catch{throw err('image','image')}
+ const W=big?Math.min(2200,Math.max(1700,b.width)):Math.min(1200,Math.max(1000,b.width)),k=W/b.width,c=document.createElement('canvas');c.width=W;c.height=Math.min(6000,Math.round(b.height*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(b,0,0,W,b.height*k);b.close?.();if(big)unrule(c,g);return c}
+/* 표의 괘선은 글자 읽기를 방해해서 긴 가로줄과 세로줄을 지운다 */
+function unrule(c,g){const W=c.width,H=c.height,im=g.getImageData(0,0,W,H),d=im.data,n=W*H,ink=new Uint8Array(n),del=new Uint8Array(n);for(let i=0;i<n;i++)ink[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8<205?1:0;
+ const run=(len,step,lines,jump,min)=>{for(let l=0;l<lines;l++){let a=0;for(let k=0;k<=len;k++){if(k<len&&ink[l*jump+k*step])continue;if(k-a>min)for(let q=a;q<k;q++)del[l*jump+q*step]=1;a=k+1}}};
+ run(W,1,H,W,W*.14);run(H,W,W,1,W*.14);
+ /* 색칠한 칸이나 어두운 화면은 줄이 아니므로, 지울 곳이 많으면 그대로 둔다 */
+ let m=0;for(let i=0;i<n;i++)m+=del[i];if(!m||m>n*.06)return;for(let i=0;i<n;i++)if(del[i])for(const j of[i,i-1,i+1,i-W,i+W])if(j>=0&&j<n)d[j*4]=d[j*4+1]=d[j*4+2]=255;g.putImageData(im,0,0)}
+const HAN=/[가-힣]/;
+function lines(data){const L=[];for(const b of data.blocks||[])for(const p of b.paragraphs)for(const l of p.lines){const ws=l.words.filter(x=>x.confidence>20&&x.text.trim()).map(x=>({t:x.text,c:x.confidence,x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1}));if(ws.length)L.push(...split(ws))}return L}
+const cover=(a,b)=>{const x=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),y=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);return x>0&&y>0?x*y/Math.min((a.x1-a.x0)*(a.y1-a.y0),(b.x1-b.x0)*(b.y1-b.y0)):0};
+async function read(file,signal,big){const stop=()=>err('cancelled','cancelled');if(signal?.aborted)throw stop();const w=await getWorker();if(signal?.aborted)throw stop();const c=await prep(file,big);let quit;
+ const off=new Promise((_,no)=>{quit=()=>{no(stop());w.forEach(x=>x.terminate());worker=null};signal?.addEventListener('abort',quit,{once:true})});
+ try{const[k,e]=(await Promise.race([Promise.all(w.map(x=>x.recognize(c,{},{blocks:true,text:false}))),off])).map(r=>lines(r.data)),han=k.filter(l=>HAN.test(l.t)&&!e.some(n=>cover(n,l)>.5&&n.c>l.c+12&&/[a-z]{3}/i.test(n.t))),num=e.filter(l=>/\d/.test(l.t)&&!han.some(h=>cover(h,l)>.5&&/\d/.test(h.t))),word=e.filter(l=>!/\d/.test(l.t)&&/[a-z]{4}/i.test(l.t)&&!han.some(h=>cover(h,l)>.3)),rest=k.filter(l=>!HAN.test(l.t)&&/\d/.test(l.t)&&!num.some(n=>cover(n,l)>.3));
+  return{W:c.width,H:c.height,lines:rows([...han,...num,...word,...rest])}}finally{signal?.removeEventListener('abort',quit)}}
+/* 멀리 떨어진 낱말은 다른 칸으로 나눈다 */
+function split(ws){const out=[];let cur=[];for(const w of ws){const p=cur[cur.length-1];if(p&&w.x0-p.x1>Math.max(p.y1-p.y0,w.y1-w.y0)*1.1){out.push(cur);cur=[]}cur.push(w)}out.push(cur);return out.map(box)}
+const box=ws=>({c:ws.reduce((a,w)=>a+w.c,0)/ws.length,t:ws.map((w,i)=>{const q=ws[i-1];return(i&&!(/[가-힣]$/.test(q.t)&&/^[가-힣]/.test(w.t)&&w.x0-q.x1<Math.max(q.y1-q.y0,w.y1-w.y0)*.22)?' ':'')+w.t}).join(''),x0:Math.min(...ws.map(w=>w.x0)),x1:Math.max(...ws.map(w=>w.x1)),y0:Math.min(...ws.map(w=>w.y0)),y1:Math.max(...ws.map(w=>w.y1))});
+const rows=L=>L.sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1)||a.x0-b.x0);
+/* 흔한 오독 바로잡기 */
+const fix=t=>t.normalize('NFC').replace(/([가-힣])\s(?=[가-힣](?:[\s\d]|$))/g,'$1').replace(/(?<=(?:^|\s)[가-힣])\s(?=[가-힣]{2})/g,'').replace(/[′’‘`´]/g,"'").replace(/[″“”]/g,'"').replace(/''/g,'"').replace(/(\d)\s*[.,]\s+(\d)/g,'$1.$2').replace(/(\d)\s*:\s*(\d)/g,'$1:$2').replace(/(?<=\d)[oO](?=[\d.:,]|\b)|(?<=[.:,])[oO](?=\d)/g,'0').replace(/(?<=[\d:.,])[lI|](?=[\d:.,]|\b)/g,'1').replace(/(\d)\s*(?:k\s?m|K\s?M|Km|㎞)(?![a-z])/g,'$1 km');
+const p2=n=>String(n).padStart(2,'0'),pad=(y,m,d)=>{const q=new Date(y,m-1,d);return q.getMonth()===m-1&&q.getDate()===d?y+'-'+p2(m)+'-'+p2(d):''};
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12},WD='일월화수목금토';
+function date(t,today,past){const Y=+today.slice(0,4),near=(m,d)=>{let s=pad(Y,m,d);return s&&s>today?pad(Y-1,m,d):s};let m;const s=t.replace(/\s+/g,' ');
+ if(m=s.match(/(20\d\d)\s?[년.\-/]\s?(\d{1,2})\s?[월.\-/]\s?(\d{1,2})(?!\d)/))return pad(+m[1],+m[2],+m[3]);
+ if(m=s.match(/(?<!\d)(\d{2})[.\-/]\s?(\d{1,2})[.\-/]\s?(\d{1,2})(?!\d)/)){const q=pad(2000+ +m[1],+m[2],+m[3]);if(q&&q<=today)return q}
+ if(m=s.match(/(?<!\d)(\d{1,2})\s?월\s?(\d{1,2})\s?일/))return near(+m[1],+m[2]);
+ if(m=s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s(\d{1,2})(?:st|nd|rd|th)?(?:,?\s(20\d\d))?/i)){const M=MON[m[1].toLowerCase()];return m[3]?pad(+m[3],M,+m[2]):near(M,+m[2])}
+ if(m=s.match(/\b(\d{1,2})\s(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s(20\d\d))?/i)){const M=MON[m[2].toLowerCase()];return m[3]?pad(+m[3],M,+m[1]):near(M,+m[1])}
+ if(past)return'';const D=new Date(+today.slice(0,4),+today.slice(5,7)-1,+today.slice(8)),back=n=>{const q=new Date(D);q.setDate(q.getDate()-n);return pad(q.getFullYear(),q.getMonth()+1,q.getDate())};
+ if(/(^|\s)(오늘|today)(\s|$|,|의)/i.test(s))return back(0);if(/(^|\s)(어제|yesterday)(\s|$|,)/i.test(s))return back(1);
+ if(m=s.match(/(^|\s)([월화수목금토일])요일/))return back((D.getDay()-WD.indexOf(m[2])+7)%7);
+ return''}
+const clock=t=>{let m=t.match(/(오전|오후|am|pm)\s?(\d{1,2}):(\d\d)(?!:?\d)/i);if(!m){const n=t.match(/(?<![\d:])(\d{1,2}):(\d\d)\s?(am|pm)\b/i);if(n)m=[n[0],n[3],n[1],n[2]]}if(!m)return'';let h=+m[2]%12;if(/오후|pm/i.test(m[1]))h+=12;return+m[3]<60?p2(h)+':'+m[3]:''};
+const secs=s=>{const a=s.split(':').map(Number);return a.length===3?a[0]*3600+a[1]*60+a[2]:a[0]*60+a[1]};
+const LAB={km:/^(총\s?)?거리|distance|^킬로미터|kilomet/i,time:/시간|\btime\b|duration/i,pace:/페이스|pace/i,hr:/심박|heart|\bhr\b|bpm/i,cad:/케이던스|cadence|spm|보폭수|걸음 수\/분/i,elev:/고도|상승|elev|ascent|gain/i,kcal:/칼로리|kcal|calor|열량/i};
+/* 이름표와 가장 가까운 값: 같은 줄 오른쪽이거나 바로 위아래 */
+function near(L,lab,ok,not){let best=null;for(const a of L){if(!lab.test(a.t)||not?.test(a.t))continue;const h=a.y1-a.y0;for(const b of L){const v=ok(b.t);if(v==null)continue;let s;if(a===b)s=0;else{const ox=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),oy=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0),cx=Math.abs((a.x0+a.x1)-(b.x0+b.x1))/2;
+   if(oy>0&&b.x0>=a.x1)s=(b.x0-a.x1)*.5+h;else if(ox>-h||cx<h*3){const gap=b.y0>a.y0?b.y0-a.y1:a.y0-b.y1;if(gap>h*4)continue;s=Math.max(0,gap)+Math.min(cx,Math.abs(a.x0-b.x0))*.3}else continue}
+  if(!best||s<best.s)best={s,v,b}}}return best}
+const rg=(re,lo,hi,f=Number)=>t=>{const m=t.match(re);if(!m)return null;const v=f(m[1]);return v>=lo&&v<=hi?v:null};
+const dec=s=>+s.replace(',','.');
+const APP=[[/garmin|가민|training effect|트레이닝 효과|body battery|바디 배터리/i,'가민'],[/strava|스트라바|상대적 노력|relative effort|kudos/i,'스트라바'],[/nike|나이키|\bnrc\b/i,'나이키 런'],[/samsung|삼성\s?헬스/i,'삼성 헬스'],[/coros|코로스/i,'코로스'],[/runday|런데이/i,'런데이'],[/suunto|순토/i,'순토'],[/polar|폴라/i,'폴라'],[/애플|apple|피트니스/i,'애플 피트니스']];
+const KIND=[[/트레드밀|treadmill/i,'트레드밀'],[/트레일|trail/i,'트레일'],[/인터벌|interval/i,'인터벌'],[/템포|tempo/i,'템포'],[/회복|recovery/i,'회복'],[/장거리|\blsd\b|long run/i,'장거리']];
+/* 화면 맨 위 상태 표시줄(시계, 배터리)은 뺀다 */
+const body=p=>p.lines.map(l=>({...l,t:fix(l.t)})).filter(l=>!(l.y1<p.W*.09&&p.H>p.W*1.4));
+function one(L,today){const txt=L.map(l=>l.t).join('\n'),o={type:'run',date:'',start:'',km:null,sec:null,hr:null,max:null,cad:null,elev:null,kcal:null,unsure:''};
+ for(const l of L){o.date||=date(l.t,today);o.start||=clock(l.t)}
+ let pace=null;for(const l of L){const m=l.t.match(/(?<!\d)(\d{1,2})'\s?(\d\d)(?!\d)/)||l.t.match(/(?<![\d:])(\d{1,2}):(\d\d)\s?(?:\/|per)\s?k?m/i);if(m&&+m[1]>=2&&+m[1]<16){pace=+m[1]*60+ +m[2];if(/평균|avg|average/i.test(l.t))break}}
+ pace??=near(L,LAB.pace,t=>{const m=t.match(/(?<![\d:])(\d{1,2}):(\d\d)(?![:\d])/);return m&&+m[1]>=2&&+m[1]<16?secs(m[1]+':'+m[2]):null},/최고|최대|best|max/i)?.v??null;
+ const T=[];for(const l of L){if(/오전|오후|\b[ap]m\b/i.test(l.t))continue;for(const m of l.t.matchAll(/(?<![\d:.])(\d{1,2}(?::\d\d){1,2})(?![\d:]|\s?\/)/g)){const v=secs(m[1]);if(v>=60&&m[1].split(':').slice(1).every(x=>+x<60))T.push({v,h:l.y1-l.y0})}for(const m of l.t.matchAll(/(?:(\d{1,2})\s?(?:시간|h)\s?)?(\d{1,2})\s?(?:분|m)\s?(\d{1,2})\s?(?:초|s)/g))T.push({v:(+m[1]||0)*3600+ +m[2]*60+ +m[3],h:l.y1-l.y0})}
+ /* 거리 후보: km가 붙은 값, 이름표 옆의 값, 큰 숫자. 시간, 페이스와 맞는 것을 고른다 */
+ const D=[];for(const l of L)for(const m of l.t.matchAll(/(?<![\d.,:'/])(\d{1,3}(?:[.,]\d{1,3})?)(\s?km(?!\s?\/?\s?h))?(?![\d:'"%])/g)){const v=dec(m[1]);if(v<.3||v>250||!m[2]&&!/[.,]\d\d$/.test(m[1])||/\/\s?$/.test(l.t.slice(0,m.index)))continue;D.push({v,s:(m[2]?3:0)+(/[.,]\d\d$/.test(m[1])?1.5:0)+(l.y1-l.y0)/45,h:l.y1-l.y0})}
+ const lk=near(L,LAB.km,rg(/(?<![\d.,:])(\d{1,3}[.,]\d{1,2})(?![\d:])/,.3,250,dec));if(lk)D.forEach(d=>{if(d.v===lk.v)d.s+=2.5});
+ for(const d of D)if(pace&&T.some(t=>Math.abs(t.v/d.v-pace)<8))d.s+=5;
+ D.sort((a,b)=>b.s-a.s);const d=D[0];if(d&&(d.s>=3||pace&&d.s>=2)){o.km=d.v;o.q=d.s}
+ if(o.km){const lt=near(L,LAB.time,t=>{const m=t.match(/(?<![\d:])(\d{1,2}(?::\d\d){1,2})(?![\d:])/);return m?secs(m[1]):null},/랩|lap|시작|start|회복/i)?.v,tt=near(L,/총 시간|경과|elapsed/i,t=>{const m=t.match(/(?<![\d:])(\d{1,2}(?::\d\d){1,2})(?![\d:])/);return m?secs(m[1]):null})?.v,fit=T.filter(t=>t.v/o.km>=140&&t.v/o.km<=1500);
+  const good=v=>v&&v/o.km>=140&&v/o.km<=1500;let t=good(tt)?tt:good(lt)&&(!pace||Math.abs(lt/o.km-pace)<25)?lt:null;if(!t&&pace)t=fit.sort((a,b)=>Math.abs(a.v/o.km-pace)-Math.abs(b.v/o.km-pace)).find(x=>Math.abs(x.v/o.km-pace)<25)?.v;t??=fit.sort((a,b)=>b.h-a.h)[0]?.v??null;o.sec=t}
+ o.pace=pace;const hr=rg(/(?<![\d.:])(\d{2,3})(?![\d.:])/,70,220);
+ o.hr=near(L,/평균\s?심박|avg\.?\s?(hr|heart)|average heart|^심박수?$/i,hr,/최대|최고|max/i)?.v??null;o.max=near(L,/(최대|최고)\s?심박|max\.?\s?(hr|heart)/i,hr,/평균|avg/i)?.v??null;
+ if(!o.hr){const b=L.flatMap(l=>[...l.t.matchAll(/(?<!\d)(\d{2,3})\s?bpm/gi)].map(m=>+m[1])).filter(v=>v>=70&&v<=220);if(b.length)o.hr=Math.min(...b)}if(o.max&&o.hr&&o.max<=o.hr)o.max=null;
+ const cad=rg(/(?<![\d.:])(\d{3})(?![\d.:])/,120,230);o.cad=L.map(l=>rg(/(?<!\d)(\d{3})\s?spm/i,120,230)(l.t)).find(v=>v)??near(L,LAB.cad,cad,/최대|최고|max/i)?.v??null;
+ o.elev=near(L,LAB.elev,rg(/(?<![\d.:])([\d,]{1,5})\s?m(?![a-z/])/i,0,5000,s=>+s.replace(/,/g,'')),/최[대고저]|max|min|하강|loss/i)?.v??null;
+ o.kcal=L.map(l=>rg(/(?<![\d.])([\d,]{2,5})\s?(?:kcal|cal\b|칼로리)/i,20,6000,s=>+s.replace(/,/g,''))(l.t)).find(v=>v)??near(L,LAB.kcal,rg(/^\D{0,3}([\d,]{2,5})\D{0,3}$/,20,6000,s=>+s.replace(/,/g,'')))?.v??null;
+ o.app=APP.find(([r])=>r.test(txt))?.[1]||'';o.kind=KIND.find(([r])=>r.test(txt))?.[1]||'이지';o.walk=/걷기|walking|자전거|사이클|cycling|수영|swim/i.test(txt)&&!/달리기|러닝|런닝|\brun/i.test(txt);return o}
+/* 활동 목록 화면: 거리가 붙은 줄이 여러 개이고 날짜도 여러 개면 날짜마다 나눈다 */
+function parts1(p,today){const L=body(p),dl=L.filter(l=>date(l.t,today)),km=L.filter(l=>/(?<![\d.,])\d{1,3}[.,]\d{1,2}\s?km(?!\s?\/?\s?h)/.test(l.t));
+ if(dl.length>1&&km.length>1&&new Set(dl.map(l=>date(l.t,today))).size>1){const ks=km.map(l=>l.y0),ds=dl.map(l=>l.y0),before=ds[0]<=ks[0]+5,out=[];for(let i=0;i<dl.length;i++){const a=before?ds[i]-25:i?ds[i-1]+25:0,b=before?(ds[i+1]??1e9)-25:ds[i]+25,o=one(L.filter(l=>l.y0>=a&&l.y0<b),today);if(o.km)out.push({...o,list:true})}if(out.length>1)return out}
+ return[one(L,today)]}
+const EXTRA=['date','start','sec','hr','max','cad','elev','kcal'];
+function runs(ps,today){const out=[],note=[];let bad=0,last=null;for(const p of ps){for(const o of parts1(p,today)){if(o.walk){note.push('걷기나 자전거 같은 활동은 넣지 않았어요.');continue}
+   /* 거리가 없는 화면은 바로 앞 활동의 나머지 화면으로 본다 */
+   if(!o.km){if(last&&!last.list&&['hr','max','cad','elev','kcal','date'].some(k=>o[k])&&(!o.date||!last.date||o.date===last.date)){for(const k of EXTRA)last[k]??=o[k],last[k]||=o[k]}else bad++;continue}
+   const same=last&&!last.list&&!o.list&&Math.abs(last.km-o.km)<.06&&(!last.date||!o.date||last.date===o.date);if(same)for(const k of EXTRA)last[k]||=o[k];else out.push(last=o)}}
+ for(const o of out){const u=[];if(!o.sec)u.push('시간을 못 읽었어요');else if(o.pace&&Math.abs(o.sec/o.km-o.pace)>15)u.push('거리와 시간이 페이스와 맞지 않아요');if(o.q<4)u.push('거리가 맞는지 봐 주세요');o.unsure=u.join('. ')}
+ if(bad)note.push(`${bad}장에서는 거리를 찾지 못했어요. 거리가 크게 보이는 화면을 올리거나 직접 입력해 주세요.`);return{activities:out,note:[...new Set(note)].join(' ')}}
+/* 대회 */
+const DS=[[/(?:42\.\d+|[풀폴둘포]\s?[코고]스|\bfull\b|(?<![가-힣])풀(?![가-힣]))/i,'full'],[/(?:21\.\d+|하프|\bhalf\b)/i,'half'],[/(?<![\d.])10\s?(?:km|k\b)/i,'10k'],[/(?<![\d.])5\s?(?:km|k\b)/i,'5k']],LIM={full:[7200,28800],half:[3500,14400],'10k':[1560,7200],'5k':[760,3600]};
+const dist=t=>DS.find(([r])=>r.test(t))?.[1]||'',tms=t=>[...t.matchAll(/(?<![\d:])(\d{1,2}:\d\d(?::\d\d)?)(?:\.\d+)?(?![\d:])/g)].map(m=>secs(m[1])),title=t=>/마라톤|marathon|레이스|\brace\b|대회|(?<![가-힣])런(?![가-힣])|\brun\b/i.test(t)&&!/조직위|주최|주관|기록증|완주증|기록\s?조회|certificate/i.test(t);
+/* 연도만 앞에 있고 날짜는 다른 줄에 있는 대회도 있어 먼저 온전한 날짜를 찾는다 */
+const clean=t=>t.replace(/(20\d\d)\s?[년.\-/]\s?\d{1,2}\s?[월.\-/]\s?\d{1,2}\s?일?\.?/g,' ').replace(/(?<!\d)\d{1,2}[.\-/]\d{1,2}[.\-/]\d{1,2}(?!\d)/g,' ').replace(/\d{1,2}(:\d\d){1,2}(\.\d+)?/g,' ').replace(/^\s*20\d\d(?=\s)/,'').replace(/\s+/g,' ').replace(/^[\s|\-•·.,]+|[\s|\-•·.,]+$/g,'');
+function races(ps,today,me){const out=[],note=[];const key=s=>String(s||'').replace(/\s/g,''),K=key(me);let bad=0;for(const p of ps){const L=body(p),R=[];for(const l of [...L].sort((a,b)=>a.y0-b.y0)){const c=(l.y0+l.y1)/2,r=R.find(r=>Math.abs(r.c-c)<Math.max(r.h,l.y1-l.y0)*.5);r?r.a.push(l):R.push({c,h:l.y1-l.y0,a:[l]})}
+  const rs=R.map(r=>r.a.sort((a,b)=>a.x0-b.x0).map(l=>l.t).join('  ')),okT=(t,d)=>t.filter(v=>d?v>=LIM[d][0]&&v<=LIM[d][1]:v>=760&&v<=28800);
+  let tab=rs.filter(t=>okT(tms(t),dist(t)).length&&(date(t,today,true)||dist(t))&&(date(t,today,true)||title(t)||K&&key(t).includes(K)));if(K&&tab.some(t=>key(t).includes(K)))tab=tab.filter(t=>key(t).includes(K));
+  if(tab.length>1){for(const t of tab){const d=dist(t);out.push({name:clean(t).replace(DS.find(([,k])=>k===d)?.[0]||/$^/,'').replace(/(?<![\d.])\d{1,2}\s?km/i,'').replace(/\s+/g,' ').trim().slice(0,60),date:date(t,today,true),dist:d||'etc',sec:Math.max(...okT(tms(t),d)),place:'',unsure:d?'':'종목을 못 읽었어요'})}continue}
+  const all=rs.join('\n'),scope=K?rs.filter(t=>key(t).includes(K)&&okT(tms(t),dist(t)||dist(all)).length):[],tx=scope.length===1?scope[0]:all,d=dist(tx)||dist(all),lab=near(L,/기록|net|완주\s?시간|chip|finish|record/i,t=>okT(tms(t),d)[0]??null,/기록증|기록\s?조회|출발|gun|건\s?타임/i)?.v,big=L.flatMap(l=>okT(tms(l.t),d).map(v=>({v,h:l.y1-l.y0}))).sort((a,b)=>b.h-a.h||b.v-a.v)[0]?.v;
+  const sec=scope.length===1?Math.max(...okT(tms(tx),d)):lab??big;if(!sec){bad++;continue}
+  const nm=L.filter(l=>title(l.t)&&!tms(l.t).length).sort((a,b)=>(b.y1-b.y0)-(a.y1-a.y0))[0]?.t||'',pl=all.match(/(전체|종합|남자|여자|성별|연령별?|overall)?\s?(?:순위)?\s?[:：]?\s?(\d[\d,]*)\s?위/);
+  out.push({name:clean(nm).slice(0,60),date:rs.map(t=>date(t,today,true)).find(Boolean)||'',dist:d||'etc',sec,place:pl?`${pl[1]||''} ${pl[2]}위`.trim():'',unsure:d?'':'종목을 못 읽었어요'})}
+ if(bad)note.push(`${bad}장에서는 대회 기록을 찾지 못했어요. 글씨가 크게 보이도록 잘라 올리거나 직접 입력해 주세요.`);return{races:out,note:note.join(' ')}}
+return{read,runs,races}})();
