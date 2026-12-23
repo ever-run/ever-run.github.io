@@ -161,6 +161,7 @@ input,select,textarea{display:block;width:100%;min-height:46px;border:1px solid 
 .gb{width:min(420px,100%)}.gb h1{aspect-ratio:1200/448;margin:0 0 16px;font-size:0;border-radius:16px;background:url(banner.jpg?v=4) center/cover}.gb form,.gb>p,.gb>h2{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px}.gb h2{margin-bottom:8px}.gb>p{margin:0 0 12px}.gb label{display:block;font-weight:700;margin-bottom:12px}.gb button{width:100%;margin-top:8px;color:var(--ink)}.gb .go{background:var(--sun);color:#241614;min-height:54px;font-size:17px}.gs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:16px;background:var(--soft);border-radius:12px;padding:4px}.gs button{margin:0}.gs [aria-pressed=true]{background:var(--ink);color:var(--bg)}#gm{color:var(--bad);font-weight:500;margin:0;min-height:1.5em}.gh{font-size:14px;color:var(--mute);margin:12px 0 0}
 #tabs button{position:relative}#tabs .new{position:absolute;top:2px;right:calc(50% - 24px);min-width:19px;border-radius:10px;background:var(--sun);color:#241614;font-size:13px;line-height:19px}
 .pin{font-size:64px;text-align:center;margin:10px 0;letter-spacing:.12em}
+#tabs [hidden]{display:none}@media(max-width:999px){#tabs.adm div{grid-template-columns:repeat(7,1fr);padding-inline:2px}#tabs.adm button{font-size:12px;letter-spacing:-.03em}}
 /* PC: 왼쪽 메뉴, 두 칸 본문, 가운데 뜨는 입력창 */
 @media(min-width:1000px){
 body{padding:0 0 48px 208px}.w{max-width:1240px;padding-inline:32px}
@@ -191,7 +192,8 @@ dialog{width:640px;height:fit-content;max-height:88vh;margin:auto;border-radius:
 <button data-act="tab" data-v="year"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>연간</button>
 <button data-act="tab" data-v="compete"><svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 14v6M8 20h8"/></svg>경쟁</button>
 <button data-act="tab" data-v="race"><svg viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.500"/><path d="M9 10L6 3h4l2 5 2-5h4l-3 7"/></svg>대회기록</button>
-<button data-act="tab" data-v="my"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c1-4.500 4-6 8-6s7 1.500 8 6"/></svg>My Page</button></div>
+<button data-act="tab" data-v="my"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.500c1-4.500 4-6 8-6s7 1.500 8 6"/></svg>My Page</button>
+<button data-act="tab" data-v="mem" hidden><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.8-4 3-5.500 6.500-5.500s5.700 1.500 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.800c2 .8 3 2.400 3.500 5.200"/></svg>회원관리</button></div>
 </nav>
 <dialog id="dlg" aria-labelledby="dt"><form id="frm" novalidate><div class="dh"><h2 id="dt"></h2><button type="button" data-act="close">닫기</button></div><div class="db" id="body"></div><div class="df" id="foot"></div></form></dialog>
 <input type="file" id="shot" accept="image/png,image/jpeg,image/webp" multiple hidden>
@@ -313,12 +315,12 @@ function compete(){if(adm()&&S.c.v==='run')return todayRun();const a=people();
  const m=S.c.m,mx=Math.max(1,...a.map(x=>x[m]||0)),me=a.find(x=>x.me),o=rival(a),alone=a.length<2;
  $('ttl').textContent=per();$('km').innerHTML=alone?`${km(me.km)}<small>km</small>`:`${me.rank}<small>위</small>`;$('cap').textContent=alone?'':`${a.length}명 중, ${MET[m][0]} 기준`;
  $('figs').innerHTML=fig([['내 거리',k1(me.km)+'km'],['횟수',me.n+'회'],['페이스',pace(me.sec,me.tk)],['보강',me.st+'회']].map((x,i)=>S.c.p!=='day'?x:[['내 거리',k1(me.km)+'km'],[+S.c.k.slice(5,7)+'월 누적',k1(me.mon(S.c.k.slice(0,7)))+'km'],[S.c.k.slice(0,4)+'년 누적',k1([...Array(12)].reduce((n,_,j)=>n+me.mon(S.c.k.slice(0,5)+p2(j+1)),0))+'km'],['회원',a.length+'명']][i]));
- if(alone)return`<section>${vseg()}<p class="empty">${crewOK?'아직 함께하는 회원이 없어요. 웹사이트 주소를 보내 가입하게 하세요.':'회원을 불러오는 중이에요.'}</p></section>${manage()}`;
- return`${pend.length?joinList():''}<section>${vseg()}<div class="seg" role="group" aria-label="기간">${[['day','일간'],['week','주간'],['month','월간'],['year','연간']].map(([v,t])=>`<button data-act="cp" data-v="${v}" aria-pressed="${S.c.p===v}">${t}</button>`).join('')}</div>${S.c.p==='day'?'':'<div class="chips" role="group" aria-label="순위 기준">'+Object.entries(MET).map(([v,[t]])=>`<button data-act="cm" data-v="${v}" aria-pressed="${m===v}">${t}</button>`).join('')+'</div>'}
+ if(alone)return`<section>${vseg()}<p class="empty">${crewOK?'아직 함께하는 회원이 없어요. My Page에서 초대 주소를 복사해 보내세요.':'회원을 불러오는 중이에요.'}</p></section>`;
+ return`<section>${vseg()}<div class="seg" role="group" aria-label="기간">${[['day','일간'],['week','주간'],['month','월간'],['year','연간']].map(([v,t])=>`<button data-act="cp" data-v="${v}" aria-pressed="${S.c.p===v}">${t}</button>`).join('')}</div>${S.c.p==='day'?'':'<div class="chips" role="group" aria-label="순위 기준">'+Object.entries(MET).map(([v,[t]])=>`<button data-act="cm" data-v="${v}" aria-pressed="${m===v}">${t}</button>`).join('')+'</div>'}
  <ol class="rank">${a.map(x=>`<li><button data-act="opp" data-v="${E(x.id)}" ${x.me?'disabled':''} class="${x.me?'mine':''} ${o?.id===x.id?'sel':''}"><b class="n">${x.rank}</b><span>${E(x.name)}${x.me?' (나)':''}</span><em class="n">${x[m]==null?'–':MET[m][1](x[m])}</em><i style="width:${(x[m]||0)/mx*100}%"></i></button></li>`).join('')}</ol></section>
- <div class="side">${versus(a,o)}${ledger(a)}</div>${manage()}`}
+ <div class="side">${versus(a,o)}${ledger(a)}</div>`}
 const joinList=()=>`<section><h2>가입 신청 ${pend.length}명</h2><ul class="mem">${pend.map(v=>`<li><div><b>${E(v.name)}</b><span>${nice(iso(new Date(v.created)))}에 신청</span></div><button data-act="mno" data-id="${E(v.id)}">거절</button>${mans().length?`<button data-act="mlink" data-id="${E(v.id)}">예전 기록 이어 주기</button>`:''}<button data-act="mok1" data-id="${E(v.id)}" style="background:var(--strfill);color:#fff">승인</button></li>`).join('')}</ul></section>`;
-const manage=()=>!adm()?'':`${rivals.length||!pend.length?'':joinList()}<section><h2>회원 관리</h2>${memberList()}<div class="chips"><button data-act="invite">초대 주소 복사</button></div></section>`;
+const manage=()=>!adm()?'':`${pend.length?joinList():''}<section><h2>회원</h2>${memberList()}</section>`;
 const fresh=async()=>{await RW.refresh();await new Promise(q=>{const f=()=>{clearTimeout(t);q()},t=setTimeout(q,6000);RW.once(f)})};
 const memInfo=v=>{const L=(v.logs||[]).filter(x=>x.type!=='strength'),l=L.reduce((a,x)=>x.date>a?x.date:a,'');return{n:L.length,km:rd(L.reduce((a,x)=>a+Z(x.km),0)),last:l,mon:tot(L.filter(x=>String(x.date).startsWith(today().slice(0,7))).map(x=>({...x,type:'run'}))).km}};
 function memberList(){if(!rivOK)return'<p class="empty">회원을 불러오는 중이에요.</p>';const nm=v=>E(String(v.name||'이름 없음').slice(0,20)),off=members.filter(v=>v.del&&!v.linked).sort((a,b)=>b.del-a.del),on=[...rivals].sort((a,b)=>nm(a).localeCompare(nm(b),'ko'));
@@ -395,7 +397,7 @@ async function digImgs(o,H){await fonts();const{F,N,T,box,big,o:O,b,end}=sns(H,o
 function gbar(cur,goal){$('bar').hidden=!goal;$('bar').firstChild.style.width=(goal?Math.min(100,cur/goal*100):0)+'%'}
 const fig=a=>a.map(([t,v])=>`<div><dt>${t}</dt><dd class="n">${E(v)}</dd></div>`).join('');
 const mGoal=c=>{const g=Z(goals.month),left=g-c;return`<section class="tg"><h2>월 목표</h2><p>${!goalsReady&&!nodb?'목표를 불러오는 중이에요.':g?`한 달 <b class="n">${km(g)}km</b>${left<=0?', 목표를 이뤘어요.':S.month===today().slice(0,7)?`, ${km(left)}km 남았어요.`:''}`:'아직 정하지 않았어요.'}</p><button data-act="goal">월 목표 ${g?'바꾸기':'넣기'}</button></section>`};
-const myPage=()=>`<section class="my"><h2>${E(myName())}</h2><button data-act="acct" data-v="rename">이름 바꾸기</button><button data-act="acct" data-v="pin">비밀번호 바꾸기</button><button data-act="out">로그아웃</button></section><section class="my"><h2>기록 보관</h2>${dl?'<button data-act="csv">엑셀 파일로 받기 (CSV)</button><button data-act="backup">백업 파일 받기</button>':''}<button data-act="restore">백업 파일 복원</button>${adm()?'<button data-act="bakall">전체 회원 백업</button>':''}</section>`;
+const myPage=()=>`<section class="my"><h2>${E(myName())}</h2><button data-act="acct" data-v="rename">이름 바꾸기</button><button data-act="acct" data-v="pin">비밀번호 바꾸기</button><button data-act="out">로그아웃</button></section><section class="my"><h2>기록 보관</h2>${dl?'<button data-act="csv">엑셀 파일로 받기 (CSV)</button><button data-act="backup">백업 파일 받기</button>':''}<button data-act="restore">백업 파일 복원</button>${adm()?'<button data-act="bakall">전체 회원 백업</button>':''}</section><section class="my"><h2>초대</h2><button data-act="invite">초대 주소 복사</button></section>`;
 const goalTxt=(name,c,g)=>g?`${name} 목표 ${km(g)}km 중 ${Math.round(c/g*100)}%`:`${name} 누적 ${km(c)}km`;
 function item(r,withDate){const s=r.type==='strength';const tags=[r.plan&&'<span class="tag">계획</span>',`<strong>${s?'보강훈련':'달리기'}</strong>`,withDate&&E(nice(r.date)),r.start&&E(r.start),!s&&E(r.kind),r.src==='garmin'?'가민':r.src==='shot'&&E(r.app||'스크린샷')].filter(Boolean).join(' ');
  const main=s?`<div class="big n">${E(r.name||'보강훈련')}${r.min?` <small>${r.min}분</small>`:''}</div><p>${(r.items||[]).map(i=>E([i.name,[i.sets&&!r.daily&&i.sets+'세트',i.amt&&i.amt+(i.unit==='초'?'초':'회'),i.kg&&i.kg+'kg'].filter(Boolean).join(' × ')].filter(Boolean).join(' '))).join('<br>')}</p>`
@@ -409,7 +411,7 @@ function moves(rs){const m=new Map;for(const r of rs)if(r.type==='strength'&&!r.
  const a=[...m.values()].sort((x,y)=>y.d.size-x.d.size||y.s-x.s);
  return a.length?`<table><thead><tr><th>운동</th><th>한 날</th><th>세트</th><th>합계</th></tr></thead><tbody>${a.map(o=>`<tr><td>${E(o.name)}</td><td>${o.d.size}일</td><td>${o.s}</td><td>${o.u==='초'?hms(o.t):o.t.toLocaleString()+'회'}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">보강훈련을 입력하면 운동별 횟수가 여기에 모여요.</p>'}
 const ADD=`<div class="add"><button class="g" data-act="garmin">스크린샷 올리기</button><button class="r" data-act="run">달리기 입력</button><button data-act="str">보강 입력</button></div>`;
-function render(){if(!db)return;const cmp=S.tab==='compete';if(cmp)gbar(0,0);
+function render(){if(!db)return;if(S.tab==='mem'&&!adm())S.tab='my';if(S.tab==='mem'){need(+today().slice(0,4));const M=today().slice(0,7),R=rivals.filter(v=>v.real);gbar(0,0);document.body.dataset.tab='mem';$('ttl').textContent='회원 관리';$('km').innerHTML=`${R.length+1}<small>명</small>`;$('cap').textContent='나를 포함한 회원';$('figs').innerHTML=fig([['가입 신청',pend.length+'명'],['이번 달 달린 회원',R.filter(v=>(v.logs||[]).some(x=>x.type!=='strength'&&String(x.date).startsWith(M))).length+(sum(pick(M)).n?1:0)+'명']]);$('main').innerHTML=manage();$('aim').hidden=true;tabs();return}const cmp=S.tab==='compete';if(cmp)gbar(0,0);
  if(cmp&&adm()&&S.c.v==='run'){const y=+S.td.slice(0,4);need(y);if(S.td.slice(5,7)==='01')need(y-1)}
  if(cmp){need(+(S.c.p==='week'?shift(S.c.k,6):S.c.k).slice(0,4));need(+S.c.k.slice(0,4));document.body.dataset.tab=adm()&&S.c.v==='run'?'troop':'compete';$('main').innerHTML=compete();$('aim').hidden=true;tabs();return}
  const y0=S.tab==='my'?+today().slice(0,4):S.tab==='race'?S.ry:S.tab==='year'?S.year:+(S.tab==='month'?S.month:S.day).slice(0,4);need(y0);if(S.tab==='year')need(y0-1);
@@ -442,8 +444,8 @@ function render(){if(!db)return;const cmp=S.tab==='compete';if(cmp)gbar(0,0);
  document.body.dataset.tab=S.tab;$('main').innerHTML=h;$('km').innerHTML=`${km(x.km)}<small>${S.tab==='race'?'회':'km'}</small>`;gbar(c,g);
  const fs=num(goals.full);$('aim').hidden=S.tab!=='today'||!fs&&!goals.aim;$('aim').innerHTML=`<span>${E(goals.aim||'풀코스 목표')}${fs?', 풀코스 '+hms(fs):''}</span>${fs?`<b class="n">${aimPace(fs)}/km</b>`:''}`;
  tabs()}
-const away=()=>S.tab==='my'?false:S.tab==='today'?S.day!==today()&&'오늘로 돌아가기':S.tab==='month'?S.month!==today().slice(0,7)&&'이번 달로 돌아가기':S.tab==='year'?S.year!==+today().slice(0,4)&&'올해로 돌아가기':S.tab==='race'?S.ry!==+today().slice(0,4)&&'올해로 돌아가기':adm()&&S.c.v==='run'?S.td!==today()&&'오늘로 돌아가기':S.c.k!==curK(S.c.p)&&({day:'오늘로',week:'이번 주로',month:'이번 달로',year:'올해로'}[S.c.p]+' 돌아가기');
-function tabs(){for(const i of['prev','next'])$(i).style.visibility=S.tab==='my'?'hidden':'';const w=away();$('now').hidden=!w;$('now').textContent=w||'';for(const b of document.querySelectorAll('#tabs [data-act=tab]'))b.dataset.v===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');const b=document.querySelector('#tabs [data-v=compete]');b.querySelector('.new')?.remove();if(pend.length)b.insertAdjacentHTML('beforeend',`<span class="new" aria-label="가입 신청">${pend.length}</span>`)}
+const away=()=>S.tab==='my'||S.tab==='mem'?false:S.tab==='today'?S.day!==today()&&'오늘로 돌아가기':S.tab==='month'?S.month!==today().slice(0,7)&&'이번 달로 돌아가기':S.tab==='year'?S.year!==+today().slice(0,4)&&'올해로 돌아가기':S.tab==='race'?S.ry!==+today().slice(0,4)&&'올해로 돌아가기':adm()&&S.c.v==='run'?S.td!==today()&&'오늘로 돌아가기':S.c.k!==curK(S.c.p)&&({day:'오늘로',week:'이번 주로',month:'이번 달로',year:'올해로'}[S.c.p]+' 돌아가기');
+function tabs(){for(const i of['prev','next'])$(i).style.visibility=S.tab==='my'||S.tab==='mem'?'hidden':'';const w=away();$('now').hidden=!w;$('now').textContent=w||'';for(const b of document.querySelectorAll('#tabs [data-act=tab]'))b.dataset.v===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');const b=document.querySelector('#tabs [data-v=mem]');b.hidden=!adm();$('tabs').classList.toggle('adm',adm());b.querySelector('.new')?.remove();if(pend.length)b.insertAdjacentHTML('beforeend',`<span class="new" aria-label="가입 신청">${pend.length}</span>`)}
 function go(t){S.tab=t;try{history.replaceState(null,'','#'+t)}catch{}render();scrollTo(0,0)}
 /* 대회 기록: races에 따로 두고, 달린 거리는 logs/race-<id> 하나로만 더한다. 회원에게는 보이지 않는다 */
 const DIST={'5k':['5km',5],'10k':['10km',10],half:['하프',21.0975],full:['풀코스',42.195],etc:['기타',0]},DK=Object.keys(DIST);
@@ -660,9 +662,9 @@ const act={
  copy:t=>{const p=rows().filter(r=>r.type==='strength'&&r.items?.length).sort((a,b)=>b.date.localeCompare(a.date))[0];if(!p)return;const d=sheet.drafts[t.dataset.i];d.items=p.items.map(i=>({...i}));d.name=d.name||p.name;d.min=d.min||p.min||'';paint();}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(t&&!t.disabled)act[t.dataset.act]?.(t)});
 document.addEventListener('visibilitychange',()=>{const n=today();if(!document.hidden&&n!==last){if(S.day===last){S.day=n;S.month=n.slice(0,7);S.year=+n.slice(0,4)}last=n;render()}});
-addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(/^(today|month|year|race|compete|my)$/.test(t)&&t!==S.tab){S.tab=t;render()}});
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(/^(today|month|year|race|compete|my|mem)$/.test(t)&&t!==S.tab){S.tab=t;render()}});
 
-function start(){const t=location.hash.slice(1);if(/^(today|month|year|race|compete|my)$/.test(t))S.tab=t;render()}
+function start(){const t=location.hash.slice(1);if(/^(today|month|year|race|compete|my|mem)$/.test(t))S.tab=t;render()}
 RW.ready.then(()=>{db=RW.db;dl=RW.dl;RW.onError(e=>{if(e!==slow){slow=e;note()}});RW.onCrew(onCrew);
  db.collection('rivals').onSnapshot(q=>{manual=q.docs.map(x=>({...x.data(),id:x.id}));manOK=true;regroup()});
  db.collection('races').onSnapshot(q=>{races=q.docs.map(x=>({...x.data(),id:x.id}));raceOK=true;render()});
