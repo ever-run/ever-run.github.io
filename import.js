@@ -1,16 +1,40 @@
-/* 삼성헬스 "개인 데이터 다운로드", 가민 커넥트 "CSV 내보내기", 스트라바 "계정 다운로드" 파일에서 달리기만 꺼낸다.
+/* 삼성헬스 "개인 데이터 다운로드", 가민 커넥트 "CSV 내보내기", 스트라바 "계정 다운로드", 애플 건강 "모든 건강 데이터 내보내기" 파일에서 달리기만 꺼낸다.
    이 기기 안에서만 읽고, 운동 기록 파일이 아닌 것은 열지 않는다 */
 window.RUNFILE=(()=>{
 const NAME=/(^|\/)com\.samsung\.s?health\.exercise\.\d+[^/]*\.csv$/i,P='com.samsung.health.exercise.';
 const err=c=>Object.assign(new Error(c),{code:c});
-const WANT=n=>NAME.test(n)||/(^|\/)activities\.csv$/i.test(n);
+const XML=/\.xml$/i,WANT=n=>NAME.test(n)||XML.test(n)||/(^|\/)activities\.csv$/i.test(n);
 /* 압축 파일이면 목록만 보고 운동 기록 파일만 푼다 */
-async function unzip(file){const tail=await file.slice(Math.max(0,file.size-70000)).arrayBuffer(),t=new DataView(tail);let e=tail.byteLength-22;while(e>=0&&t.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw err('zip');
+async function unzip(file,tick){const tail=await file.slice(Math.max(0,file.size-70000)).arrayBuffer(),t=new DataView(tail);let e=tail.byteLength-22;while(e>=0&&t.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw err('zip');
  const size=t.getUint32(e+12,true),off=t.getUint32(e+16,true),b=await file.slice(off,off+size).arrayBuffer(),d=new DataView(b),out=[];
  for(let i=0;i+46<=b.byteLength&&d.getUint32(i,true)===0x02014b50;){const flag=d.getUint16(i+8,true),how=d.getUint16(i+10,true),len=d.getUint32(i+20,true),n=d.getUint16(i+28,true),x=d.getUint16(i+30,true),c=d.getUint16(i+32,true),at=d.getUint32(i+42,true),name=new TextDecoder().decode(new Uint8Array(b,i+46,n));i+=46+n+x+c;if(!WANT(name))continue;
-  if(flag&1)throw err('locked');const h=new DataView(await file.slice(at,at+30).arrayBuffer()),s=at+30+h.getUint16(26,true)+h.getUint16(28,true),raw=file.slice(s,s+len);
-  if(how===0)out.push(await raw.text());else if(how===8&&window.DecompressionStream)out.push(await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());else throw err('zip')}
+  if(flag&1)throw err('locked');const h=new DataView(await file.slice(at,at+30).arrayBuffer()),s=at+30+h.getUint16(26,true)+h.getUint16(28,true),raw=file.slice(s,s+len),un=()=>{if(how===0)return raw.stream();if(how===8&&window.DecompressionStream)return raw.stream().pipeThrough(new DecompressionStream('deflate-raw'));throw err(how===8?'old':'zip')};
+  if(XML.test(name)){const L=await apple({size:d.getUint32(i-46-n-x-c+24,true),open:un,tick});if(L)out.push(L);continue}
+  out.push(await new Response(un()).text())}
  return out}
+/* 애플 건강: 풀면 수 GB가 되기도 해서 조금씩 읽고, 달리기 운동(Workout)만 남긴다. 걸음, 수면, 심박 같은 다른 기록은 지나친다.
+   파일 이름은 폰의 언어에 따라 export.xml, 내보내기.xml 처럼 달라서 첫머리의 HealthData 로 알아본다 */
+async function apple({size,open,tick}){const rd=open().getReader(),td=new TextDecoder(),out=[];let b='',known=false,seen=0,last=0;
+ const stop=()=>rd.cancel().catch(()=>{});
+ for(;;){const{done,value}=await rd.read();b+=done?td.decode():td.decode(value,{stream:true});
+  if(!known){if(/<HealthData[\s>]|<!DOCTYPE HealthData/.test(b))known=true;else if(done||b.length>20000){stop();return null}else continue}
+  let i=0;for(;;){const a=b.indexOf('<Workout ',i);if(a<0){i=Math.max(i,b.length-9);break}
+   const m=/^<Workout (?:[^>"']|"[^"]*"|'[^']*')*>/.exec(b.slice(a,a+20000));if(!m){if(b.length-a<20000&&!done){i=a;break}i=a+9;continue}
+   if(!/workoutActivityType="HKWorkoutActivityTypeRunning"/.test(m[0])){i=a+m[0].length;continue}
+   let z=a+m[0].length;if(!m[0].endsWith('/>')){const e=b.indexOf('</Workout>',z);if(e<0){if(done||b.length-a>8e6){i=z;continue}i=a;break}z=e+10}
+   const x=appleRun(m[0],b.slice(a+m[0].length,z));if(x)out.push(x);i=z}
+  b=b.slice(i);if(done)break;seen+=value.length;if(seen-last>4e6){last=seen;if(tick&&tick(seen,size)===false){stop();throw err('stop')}await new Promise(r=>setTimeout(r))}}
+ return out}
+const attrs=t=>Object.fromEntries([...t.matchAll(/([\w:]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
+const KM={km:1,m:.001,mi:1.609344,yd:.0009144,ft:.0003048},SEC={min:60,s:1,sec:1,hr:3600,h:3600};
+function appleRun(tag,body){const w=attrs(tag),st={},md={};for(const m of body.matchAll(/<(WorkoutStatistics|MetadataEntry)\s([^>]*)>/g)){const a=attrs(m[2]);if(m[1]==='MetadataEntry')md[a.key]??=a.value;else st[(a.type||'').replace('HKQuantityTypeIdentifier','')]??=a}
+ const D=st.DistanceWalkingRunning,km0=D?num(D.sum)*(KM[D.unit]||0):num(w.totalDistance)*(KM[w.totalDistanceUnit]||0),km=Math.round(km0*100)/100,sec=Math.round(num(w.duration)*(SEC[w.durationUnit]||60)),m=(w.startDate||'').match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) ([+-])(\d\d):?(\d\d)$/);
+ if(!m||km<.3||km>500||!sec||sec/km<120)return null;
+ const off=(m[7]==='-'?-1:1)*(+m[8]*60+ +m[9])*6e4,ms=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6])-off;let d=new Date(ms+off);
+ /* 적힌 시각은 내보낼 때 폰이 있던 곳의 시각이라, 달린 곳의 시간대가 있으면 그곳의 날짜로 바꾼다 */
+ if(md.HKTimeZone)try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:md.HKTimeZone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));d=new Date(Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute))}catch{}
+ const H=st.HeartRate||{},E=st.ActiveEnergyBurned,up=(md.HKElevationAscended||'').match(/^([\d.]+) ?(cm|m|ft)$/),iso=d.toISOString();
+ return{id:'aw-'+ms,app:'애플 건강',ms,date:iso.slice(0,10),start:iso.slice(11,16),km,sec,kind:md.HKIndoorWorkout==='1'?'트레드밀':'이지',hr:rg(num(H.average),40,240),max:rg(num(H.maximum),40,250),cad:rg(num(st.StepCount?.sum)/sec*60,60,260),elev:up?rg(+up[1]*{cm:.01,m:1,ft:.3048}[up[2]],1,9000):null,kcal:rg(E?num(E.sum)*(/kJ/i.test(E.unit)?.239:1):num(w.totalEnergyBurned)*(/kJ/i.test(w.totalEnergyBurnedUnit)?.239:1),1,20000)}}
 function csv(t){const R=[];let r=[],v='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}else if(c==='"'&&!v)q=true;else if(c===','){r.push(v);v=''}else if(c==='\n'){r.push(v.replace(/\r$/,''));R.push(r);r=[];v=''}else v+=c}if(v||r.length){r.push(v);R.push(r)}return R}
 const head=r=>r.some(x=>/(^|\.)exercise_type$/.test(x.trim()))&&r.some(x=>/(^|\.)start_time$/.test(x.trim()));
 /* 시각은 세계 표준시로 적혀 있어, 함께 적힌 시차를 더해 달린 곳의 날짜와 시각으로 바꾼다. 시차가 없으면 한국 시간으로 본다 */
@@ -53,10 +77,10 @@ function garmin(R,h){const H=norm(R[h]),at=(...n)=>col(H,n),C={type:at('activity
  if(!out.length&&bad)throw err('date');return out}
 const KIND=[[head,samsung],[isStrava,strava],[isGarmin,garmin]];
 const find=R=>{for(const[f,g]of KIND){const h=R.slice(0,4).findIndex(f);if(h>=0)return[g,h]}return null};
-const runs=t=>{const R=csv(t.replace(/^\ufeff/,'')),k=find(R);if(!k)throw err('format');return k[0](R,k[1])};
+const runs=t=>{if(Array.isArray(t))return t;const R=csv(t.replace(/^\ufeff/,'')),k=find(R);if(!k)throw err('format');return k[0](R,k[1])};
 /* 시계와 폰이 같은 달리기를 따로 적어 둔 것은 하나만 남긴다 */
 const uniq=a=>{const o=[];for(const x of a.sort((p,q)=>p.ms-q.ms||q.km-p.km))if(!o.some(y=>y.id===x.id||x.ms<y.ms+y.sec*1000&&Math.abs(x.ms-y.ms)<6e5&&Math.abs(x.km-y.km)<=Math.max(.1,y.km*.05)))o.push(x);return o};
-async function read(files){const T=[];for(const f of files){if(NAME.test(f.name))T.push(await f.text());else if(/com\.samsung/i.test(f.name))continue;else if(/\.zip$/i.test(f.name))T.push(...await unzip(f));
+async function read(files,tick){const T=[];for(const f of files){if(NAME.test(f.name))T.push(await f.text());else if(/com\.samsung/i.test(f.name))continue;else if(/\.zip$/i.test(f.name))T.push(...await unzip(f,tick));else if(XML.test(f.name)){const L=await apple({size:f.size,open:()=>f.stream(),tick});if(L)T.push(L)}
   /* 이름으로 알 수 없는 파일은 첫 줄만 보고, 아는 형식일 때만 마저 읽는다 */
   else if(/\.(csv|txt)$/i.test(f.name)||files.length===1){if(find(csv((await f.slice(0,20000).text()).replace(/^\ufeff/,'')).slice(0,4)))T.push(await f.text())}}
  if(!T.length)throw err('nofile');return uniq(T.flatMap(runs))}
