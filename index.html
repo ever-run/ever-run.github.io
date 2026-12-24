@@ -353,7 +353,7 @@ const planOf=s=>{const x=goals.plan?.[D(s).getDay()];return{kind:x?.kind||'이�
 const ZONE={이지:[35,70],장거리:[30,60],회복:[60,90],템포:[-20,-5]};
 const zone=k=>{const f=num(goals.full),z=ZONE[k];if(!f||!z)return'';const b=Math.floor(f/42.195);return pace(b+z[0],1)+'~'+pace(b+z[1],1)+'/km'};
 function todo(){const d=S.day,p=planOf(d),rs=pick(d),doneR=rs.some(x=>x.type==='run'&&!x.plan);if(!goals.plan||d<today()||doneR||!p.km)return'';const now=d===today();
- return`<section><h2>${now?'오늘 달릴 계획':'이날 달릴 계획'}</h2><ul class="log"><li><div class="t"><strong>${E(p.kind)}</strong></div><div><div class="big n">${km(p.km)}<small>km</small></div>${zone(p.kind)?`<p>${zone(p.kind)}</p>`:''}</div><div class="btns">${now?'<button class="ok" data-act="prun">기록</button>':''}</div></li></ul></section>`}
+ return`<section><h2>${now?'오늘 달릴 기록(추천)':'이날 달릴 기록(추천)'}</h2><ul class="log"><li><div class="t"><strong>${E(p.kind)}</strong></div><div><div class="big n">${km(p.km)}<small>km</small></div>${zone(p.kind)?`<p>${zone(p.kind)}</p>`:''}</div><div class="btns">${now?'<button class="ok" data-act="prun">기록</button>':''}</div></li></ul></section>`}
 const DW=[1,2,3,4,5,6,0];
 /* 월·연 결산: 심박과 메모는 넣지 않는다. K는 '2026-12' 또는 '2026' */
 const isY=K=>K.length===4,perT=K=>isY(K)?K+'년':K.slice(0,4)+'년 '+ +K.slice(5)+'월',perOf=(rs,K)=>rs.filter(r=>!r.plan&&r.date.startsWith(isY(K)?K+'-':K));
