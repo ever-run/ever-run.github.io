@@ -243,7 +243,7 @@ function regroup(){members=[...(adm()?manual:[]),...crewL];rivals=members.filter
 function onCrew(c){pend=c.members.filter(v=>v.status==='pending');crewL=[...c.members.filter(v=>v.status!=='pending').map(v=>({id:v.id,real:true,name:v.name,logs:logOf(v.logs),lg:v.tr?.lg,goal:v.tr?.goal??v.goal,inj:v.tr?.inj,at:v.created,locked:v.locked,role:v.role,...v.status==='removed'?{del:v.removed||1,self:v.self}:{}})),...c.manual.map(v=>({id:v.id,name:v.name||'회원',logs:logOf(v.logs)}))];crewOK=true;regroup()}
 const mans=()=>adm()?rivals.filter(v=>!v.real):[];
 const Z=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0,rd=v=>Math.round(v*100)/100;
-const monday=s=>shift(s,-((D(s).getDay()+6)%7));
+const weekStart=s=>shift(s,-D(s).getDay());
 const tot=rs=>{const o={km:0,n:0,sec:0,tk:0,lo:0,st:0};for(const x of rs){if(x.plan)continue;if(x.type==='strength'){o.st++;continue}const k=Z(x.km),t=Z(x.sec);o.km+=k;o.n++;o.sec+=t;if(t)o.tk+=k;o.lo=Math.max(o.lo,k)}o.km=rd(o.km);o.tk=rd(o.tk);return o};
 const inP=(rs,p,k)=>rs.filter(x=>p==='day'?x.date===k:p==='week'?x.date>=k&&x.date<=shift(k,6):x.date.startsWith(p==='year'?k+'-':k));
 const MET={km:['거리',v=>km(v)+'km'],n:['달린 횟수',v=>v+'회'],sec:['달린 시간',v=>v?hms(v):'–'],st:['보강훈련',v=>v+'회']};
@@ -255,7 +255,7 @@ function ledger(a){if(a.length>12){const me=a.find(x=>x.me);a=a.slice(0,12);if(m
 function people(){const{p,k}=S.c,a=[{id:'me',me:true,name:myName(),...tot(inP(rows(),p,k)),...book(rows().filter(x=>x.type==='run'&&!x.plan))}];
  for(const v of rivals){const t=tot(inP((v.logs||[]).map(x=>({type:'run',...x})),p,k));a.push({id:'r-'+v.id,rv:v.id,name:String(v.name||'회원').slice(0,20),...t,st:v.real?t.st:null,...book((v.logs||[]).filter(x=>x.type!=='strength'))})}
  const m=S.c.m;a.sort((x,y)=>(y[m]??-1)-(x[m]??-1)||(x.me?-1:0));a.forEach((x,i)=>x.rank=i&&x[m]===a[i-1][m]?a[i-1].rank:i+1);return a}
-const per=()=>{const{p,k}=S.c;return p==='day'?nice(k):p==='week'?(k===monday(today())?'이번 주':`${+k.slice(5,7)}월 ${+k.slice(8)}일 주`):p==='month'?`${k.slice(0,4)}년 ${+k.slice(5)}월`:k+'년'};
+const per=()=>{const{p,k}=S.c;return p==='day'?nice(k):p==='week'?(k===weekStart(today())?'이번 주':`${+k.slice(5,7)}월 ${+k.slice(8)}일 주`):p==='month'?`${k.slice(0,4)}년 ${+k.slice(5)}월`:k+'년'};
 const rival=a=>a.find(x=>x.id===S.c.o&&!x.me)||a.find((x,i)=>!x.me&&a[i+1]?.me)||a.find(x=>!x.me);
 function versus(a,o){const me=a.find(x=>x.me);if(!o)return'';const day=S.c.p==='day';const pc=x=>x.sec&&x.tk?x.sec/x.tk:null,L=[['거리',me.km,o.km,MET.km[1]],['달린 횟수',me.n,o.n,MET.n[1]],['달린 시간',me.sec,o.sec,MET.sec[1]],['평균 페이스',pc(me),pc(o),v=>v?pace(v,1):'–',1],['가장 긴 달리기',me.lo,o.lo,v=>v?km(v)+'km':'–'],['보강훈련',me.st,o.st,v=>v==null?'–':v+'회']].slice(0,day?1:6);
  const df=rd(me.km-o.km),v=o.rv&&mans().find(x=>x.id===o.rv);
@@ -349,12 +349,23 @@ const okDays=()=>new Set(rows().filter(x=>x.type==='strength'&&!x.plan).map(x=>x
 function mission(M){if(!dailyOn())return'';const Y=+M.slice(0,4),t=today();if(M>t.slice(0,7)||!data[Y]?.ready||!data[+t.slice(0,4)]?.ready)return'';const ok=okDays(),first=[...ok].sort()[0]||t,end=M+'-'+p2(new Date(Y,+M.slice(5),0).getDate()),from=first>M+'-01'?first:M+'-01';if(from>end)return'';
  const to=end<t?end:t,D0=[];for(let d=from;d<=to;d=shift(d,1))D0.push(d);const miss=D0.filter(d=>!ok.has(d)&&d<t),done=D0.length-D0.filter(d=>!ok.has(d)).length,m=+M.slice(5)+'월',over=end<t;
  return miss.length?`<p class="mis no"><b>${m} 미션 실패</b> ${miss.length>3?miss.length+'일':miss.map(d=>+d.slice(8)+'일').join(', ')} 놓침</p>`:over||ok.has(end)?`<p class="mis"><b>${m} 미션 성공</b></p>`:done?`<p class="mis"><b>${m} 미션 ${done}일째 성공 중</b></p>`:''}
-const planOf=s=>{const x=goals.plan?.[D(s).getDay()];return{kind:x?.kind||'이지',km:Z(x?.km)}},planSum=()=>[0,1,2,3,4,5,6].reduce((a,i)=>a+Z(goals.plan?.[i]?.km),0);
+/* 추천: 이번 주가 시작하기 전 4주의 주 평균보다 10%까지만 늘리고, 목표 종목에 따라 한 주 거리와 장거리의 상한을 둔다. 한 주 동안은 같은 계획이 유지된다 */
+const goalDist=()=>num(goals.full)?42.195:num(goals.rt?.half)?21.0975:num(goals.rt?.['10k'])?10:num(goals.rt?.['5k'])?5:0;
+function weekPlan(){const t=today(),ws=weekStart(t),from=shift(ws,-28),R=rows().filter(r=>r.type==='run'&&!r.plan&&Z(r.km)),cut=(a,b)=>R.filter(r=>r.date>=a&&r.date<b);
+ let B=cut(from,ws),n=4;if(B.length){const f=R.reduce((m,r)=>r.date<m?r.date:m,ws);if(f>from)n=Math.max(1,Math.ceil(Math.round((D(ws)-D(f))/864e5)/7))}else{B=cut(ws,t);n=1}
+ const W=B.reduce((a,r)=>a+r.km,0)/n,g=goalDist(),[cap,far]={42.195:[80,32],21.0975:[60,18],10:[50,14],5:[40,10]}[g]||[50,16],T=Math.min(W*1.1,Math.max(cap,W)),long=B.reduce((m,r)=>Math.max(m,r.km),0),P=Array(7).fill(null),put=(d,kind,share,max)=>{P[d]={kind,km:Math.min(max,Math.max(3,Math.round(T*share)))}};
+ if(T<15){put(0,'이지',.4,6);put(2,'이지',.3,6);put(4,'이지',.3,6)}
+ else{const q=g&&g<=10?.06:0,big=T>45;put(0,'장거리',(big?.32:.39)-q,Math.min(far,Math.max(5,Math.round(long*1.2))));put(2,'이지',(big?.2:.22)+q,16);if(big)put(3,'이지',.15,14);put(4,g&&B.length>=6?'템포':'이지',big?.2:.22,12);put(6,'회복',big?.13:.17,10)}
+ return{P,W,g,T}}
+const planOf=s=>{const w=weekPlan(),p=w.P[D(s).getDay()]||{kind:'',km:0};if(s!==today()||!p.km||p.kind==='회복')return p;
+ const y=sum(pick(shift(s,-1))).km;return y>=Math.max(15,w.T*.35)?{kind:'회복',km:Math.min(p.km,6),easy:true}:p};
+const planSum=s=>s<weekStart(today())?0:weekPlan().P.reduce((a,p)=>a+(p?.km||0),0);
 const ZONE={이지:[35,70],장거리:[30,60],회복:[60,90],템포:[-20,-5]};
 const fullEq=()=>{if(num(goals.full))return num(goals.full);for(const[k,d]of[['half',21.0975],['10k',10],['5k',5]]){const t=num(goals.rt?.[k]);if(t)return t*(42.195/d)**1.06}return 0};
 const zone=k=>{const f=fullEq(),z=ZONE[k];if(!f||!z)return'';const b=Math.floor(f/42.195);return pace(b+z[0],1)+'~'+pace(b+z[1],1)+'/km'};
-function todo(){const d=S.day,p=planOf(d),rs=pick(d),doneR=rs.some(x=>x.type==='run'&&!x.plan);if(!goals.plan||d<today()||doneR||!p.km)return'';const now=d===today();
- return`<section><h2>${now?'오늘 달릴 기록(추천)':'이날 달릴 기록(추천)'}</h2><p class="hint">대회 목표를 설정하면 ${now?'오늘':'이날'} 달릴 속도를 추천해요.</p><ul class="log"><li><div class="t"><strong>${E(p.kind)}</strong></div><div><div class="big n">${km(p.km)}<small>km</small></div>${zone(p.kind)?`<p>${zone(p.kind)}</p>`:''}</div><div class="btns">${now?'<button class="ok" data-act="prun">기록</button>':''}</div></li></ul></section>`}
+function todo(){const d=S.day,t=today();if(d<t||!goalsReady||pick(d,'run').some(x=>!x.plan)||[t,shift(weekStart(t),-28)].some(x=>!data[+x.slice(0,4)]?.ready))return'';
+ const p=planOf(d),{W,g}=weekPlan(),w=d===t?'오늘':'이날',z=p.km?zone(p.kind):'',why=p.easy?'어제 길게 달려서 가볍게 추천해요.':(W?`${g?'대회 목표와 ':''}최근 4주 달린 거리에 맞춘 추천이에요.`:'최근 달린 기록이 없어 짧게 추천해요.')+(g?'':` 대회기록에서 대회 목표를 설정하면 ${w} 달릴 속도도 추천해요.`);
+ return`<section><h2>${w} 달릴 기록(추천)</h2><p class="hint">${why}</p><ul class="log"><li>${p.km?`<div class="t"><strong>${E(p.kind)}</strong></div><div><div class="big n">${km(p.km)}<small>km</small></div>${z?`<p>${z}</p>`:''}</div><div class="btns">${d===t?'<button class="ok" data-act="prun">기록</button>':''}</div>`:'<div><b>쉬는 날</b></div>'}</li></ul></section>`}
 const DW=[1,2,3,4,5,6,0];
 /* 월·연 결산: 심박과 메모는 넣지 않는다. K는 '2026-12' 또는 '2026' */
 const isY=K=>K.length===4,perT=K=>isY(K)?K+'년':K.slice(0,4)+'년 '+ +K.slice(5)+'월',perOf=(rs,K)=>rs.filter(r=>!r.plan&&r.date.startsWith(isY(K)?K+'-':K));
@@ -414,10 +425,10 @@ function render(){if(!db)return;if(S.tab==='mem'&&!lead())S.tab='my';if(S.tab===
  const y0=S.tab==='my'?+today().slice(0,4):S.tab==='race'?S.ry:S.tab==='year'?S.year:+(S.tab==='month'?S.month:S.day).slice(0,4);need(y0);if(S.tab==='year')need(y0-1);
  let h='',c,g,x;const wait=db&&!data[y0]?.ready&&!data[y0]?.rows.length;
  if(S.tab==='today'){const m=sum(pick(S.day.slice(0,7)));x=sum(pick(S.day));c=m.km;g=goals.month;
-  const mon=shift(S.day,-((D(S.day).getDay()+6)%7)),ds=[...Array(7)].map((_,i)=>shift(mon,i));need(+ds[0].slice(0,4));need(+ds[6].slice(0,4));
+  const mon=weekStart(S.day),ds=[...Array(7)].map((_,i)=>shift(mon,i));need(+shift(weekStart(today()),-28).slice(0,4));need(+ds[0].slice(0,4));need(+ds[6].slice(0,4));
   const w=sum(ds.flatMap(d=>pick(d)));
   $('ttl').textContent=nice(S.day)+(S.day===today()?' 오늘':'');$('cap').textContent=goalTxt(+S.day.slice(5,7)+'월',c,g);
-  $('figs').innerHTML=fig([...(x.sec?[['시간',hms(x.sec)],['페이스',x.pace]]:[]),['이번 주',k1(w.km)+(planSum()?'/'+k1(planSum()):'')+'km'],['주간 보강',new Set(ds.flatMap(d=>pick(d,'strength')).filter(r=>!r.plan).map(r=>r.date)).size+(dailyOn()?'/7일':'일')]]);
+  $('figs').innerHTML=fig([...(x.sec?[['시간',hms(x.sec)],['페이스',x.pace]]:[]),['이번 주',k1(w.km)+(planSum(S.day)?'/'+k1(planSum(S.day)):'')+'km'],['주간 보강',new Set(ds.flatMap(d=>pick(d,'strength')).filter(r=>!r.plan).map(r=>r.date)).size+(dailyOn()?'/7일':'일')]]);
   const rec=pick(S.day).filter(x=>!x.daily);
   h=ADD+(wait?'<section><p class="empty">기록을 불러오는 중이에요.</p></section>':'')+todo()+(rec.length?`<section><h2>${S.day===today()?'오늘':'이날'} 기록</h2>${list(rec,false,'')}</section>`:'')+daily()+`<section><h2>한 주</h2><div class="week">${ds.map(d=>cell(d,1)).join('')}</div></section>`;
   }
@@ -628,7 +639,7 @@ $('frm').onsubmit=async e=>{e.preventDefault();const s=sheet;if(!s||busy||/^(sub
  const whoOf=d=>d.type==='run'?(s.mode==='garmin'?d.who:s.rv)||'':'',ids=[...new Set(ds.map(whoOf).filter(Boolean))],own=ds.filter(d=>!whoOf(d));
  if(ids.length){btn.disabled=true;let f=null;try{for(const id of ids){const v=getR(id);if(!v){btn.disabled=false;return}const mineD=ds.filter(d=>whoOf(d)===id&&!d.saved);if(!mineD.length)continue;
   v.logs.push(...mineD.map(d=>{const x=toRow(d);return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date:x.date,km:x.km,sec:x.sec}}));await saveRival(v);mineD.forEach(d=>d.saved=true);f=mineD[0].date;S.c.o='r-'+id}}catch(x){btn.disabled=false;return toast(why(x))}
-  if(!own.length){close_();if(f&&S.tab==='compete'){S.c.k=S.c.p==='week'?monday(f):f.slice(0,S.c.p==='month'?7:4);if(S.c.k>curK(S.c.p))S.c.k=curK(S.c.p)}render();return toast('회원 기록을 저장했어요.')}}
+  if(!own.length){close_();if(f&&S.tab==='compete'){S.c.k=S.c.p==='week'?weekStart(f):f.slice(0,S.c.p==='month'?7:4);if(S.c.k>curK(S.c.p))S.c.k=curK(S.c.p)}render();return toast('회원 기록을 저장했어요.')}}
  btn.disabled=true;let first=own[0].date;
  try{for(const d of own){const r=toRow(d);d.rid??=s.id||db.collection('logs').doc().id;await put(d.rid,r)}if(sheet===s)close_();S.day=first;S.month=first.slice(0,7);S.year=+first.slice(0,4);render();toast(ds.length>1?ds.length+'개 기록을 저장했어요.':'저장했어요.')}
  catch(x){btn.disabled=false;toast(why(x))}};
@@ -652,7 +663,7 @@ async function csv(){const out=[['날짜','구분','상태','종류/이름','거
  catch(e){if(e?.code!=='declined')toast('파일을 만들지 못했어요. 컴퓨터 브라우저에서 다시 해 보세요.')}}
 let digBlobs=[];
 async function makeDig(){const me=sheet,h=me.h,o=digest(me.day);me.tx=!!$('dtx')?.open;me.drafts[0].text=digTxt(o);me.imgs=null;digBlobs=[];paint();try{const b=(await digImgs(o,h)).filter(Boolean);if(sheet!==me||me.h!==h)return;digBlobs=b;me.tx=!!$('dtx')?.open;me.drafts[0].text=$('f0-text')?.value??me.drafts[0].text;me.imgs=b.map(x=>{const u=URL.createObjectURL(x);urls.push(u);return u});paint()}catch{if(sheet===me)toast('이미지를 만들지 못했어요. 창을 닫고 다시 눌러 주세요.')}}
-const curK=p=>p==='day'?today():p==='week'?monday(today()):today().slice(0,p==='month'?7:4);
+const curK=p=>p==='day'?today():p==='week'?weekStart(today()):today().slice(0,p==='month'?7:4);
 async function saveRival(v){if(v.real)throw new Error('본인만 넣을 수 있는 기록');const{id,...b}=v;await db.collection('rivals').doc(id).set(b)}
 const getR=id=>{const v=rivals.find(x=>x.id===id);if(!v||!rivOK){toast('회원 기록을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');return null}return{...v,logs:[...(v.logs||[])]}};
 const act={
@@ -679,7 +690,7 @@ const act={
  rrun:t=>{if(getR(t.dataset.id))open_({mode:'run',rv:t.dataset.id,drafts:[newRun(today())]})},rshot:t=>{if(!getR(t.dataset.id))return;open_({mode:'garmin',rv:t.dataset.id,day:today(),drafts:[],msg:''})},
  rdel:async t=>{const v=getR(t.dataset.id);if(!v)return;const old={...v,logs:[...v.logs]};v.logs=v.logs.filter(x=>x.id!==t.dataset.v);t.disabled=true;try{await saveRival(v);toast('기록을 지웠어요.',()=>saveRival(old).catch(x=>toast(why(x))))}catch(x){t.disabled=false;toast(why(x))}},
  tab:t=>{if(t.dataset.v==='today')S.day=today();if(t.dataset.v==='month')S.month=S.day.slice(0,7);if(t.dataset.v==='compete'&&S.tab!=='compete')S.c.k=curK(S.c.p);if(t.dataset.v==='race'&&S.tab!=='race')S.ry=+today().slice(0,4);if(t.dataset.v==='year')S.year=+(S.tab==='month'?S.month:S.day).slice(0,4);go(t.dataset.v)},
- step:t=>{const n=+t.dataset.v;if(S.tab==='today')S.day=shift(S.day,n);else if(S.tab==='month'){const[y,m]=S.month.split('-').map(Number);S.month=iso(new Date(y,m-1+n,1)).slice(0,7)}else if(S.tab==='compete'&&S.c.v==='run'){S.td=shift(S.td,n);if(S.td>today())S.td=today()}else if(S.tab==='compete'){const c=S.c,Y=new Date().getFullYear();if(c.p==='day')c.k=shift(c.k,n);else if(c.p==='week')c.k=shift(c.k,7*n);else if(c.p==='month'){const[y,m]=c.k.split('-').map(Number);c.k=iso(new Date(y,m-1+n,1)).slice(0,7)}else c.k=String(+c.k+n);const lo=c.p==='day'?Y-1+'-01-01':c.p==='week'?shift(monday(today()),-77):c.p==='month'?Y-1+'-01':String(Y-1),hi=curK(c.p);if(c.k<lo){c.k=lo;toast('순위는 여기까지만 볼 수 있어요.')}if(c.k>hi)c.k=hi}else if(S.tab==='race')S.ry+=n;else S.year+=n;render()},
+ step:t=>{const n=+t.dataset.v;if(S.tab==='today')S.day=shift(S.day,n);else if(S.tab==='month'){const[y,m]=S.month.split('-').map(Number);S.month=iso(new Date(y,m-1+n,1)).slice(0,7)}else if(S.tab==='compete'&&S.c.v==='run'){S.td=shift(S.td,n);if(S.td>today())S.td=today()}else if(S.tab==='compete'){const c=S.c,Y=new Date().getFullYear();if(c.p==='day')c.k=shift(c.k,n);else if(c.p==='week')c.k=shift(c.k,7*n);else if(c.p==='month'){const[y,m]=c.k.split('-').map(Number);c.k=iso(new Date(y,m-1+n,1)).slice(0,7)}else c.k=String(+c.k+n);const lo=c.p==='day'?Y-1+'-01-01':c.p==='week'?shift(weekStart(today()),-77):c.p==='month'?Y-1+'-01':String(Y-1),hi=curK(c.p);if(c.k<lo){c.k=lo;toast('순위는 여기까지만 볼 수 있어요.')}if(c.k>hi)c.k=hi}else if(S.tab==='race')S.ry+=n;else S.year+=n;render()},
  day:t=>{S.day=t.dataset.v;S.tab==='today'?render():go('today')},now:()=>{const t=today(),y=+t.slice(0,4);if(S.tab==='today')S.day=t;else if(S.tab==='month')S.month=t.slice(0,7);else if(S.tab==='year')S.year=y;else if(S.tab==='race')S.ry=y;else if(S.c.v==='run')S.td=t;else S.c.k=curK(S.c.p);render()},mon:t=>{S.month=t.dataset.v;go('month')},
  run:()=>open_({mode:'run',drafts:[newRun(S.day)]}),str:()=>open_({mode:'strength',drafts:[newStr(S.day)]}),
  garmin:()=>{open_({mode:'garmin',day:S.day>today()?today():S.day,drafts:[],msg:''});},
