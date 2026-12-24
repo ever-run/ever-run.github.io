@@ -357,7 +357,7 @@ function weekPlan(){const t=today(),ws=weekStart(t),from=shift(ws,-28),R=rows().
  const W=B.reduce((a,r)=>a+r.km,0)/n,g=goalDist(),[cap,far]={42.195:[80,32],21.0975:[60,18],10:[50,14],5:[40,10]}[g]||[50,16],T=Math.min(W*1.1,Math.max(cap,W)),long=B.reduce((m,r)=>Math.max(m,r.km),0),P=Array(7).fill(null),put=(d,kind,share,max)=>{P[d]={kind,km:Math.min(max,Math.max(3,Math.round(T*share)))}};
  if(T<15){put(0,'이지',.4,6);put(2,'이지',.3,6);put(4,'이지',.3,6)}
  else{const q=g&&g<=10?.06:0,big=T>45;put(0,'장거리',(big?.32:.39)-q,Math.min(far,Math.max(5,Math.round(long*1.2))));put(2,'이지',(big?.2:.22)+q,16);if(big)put(3,'이지',.15,14);put(4,g&&B.length>=6?'템포':'이지',big?.2:.22,12);put(6,'회복',big?.13:.17,10)}
- if(g>42&&T>=15){const big=T>45;put(0,'장거리',big?.36:.45,Math.min(far,Math.max(5,Math.round(long*1.2))));put(6,'회복',big?.11:.15,10);P[2].km=Math.min(16,Math.max(3,Math.round(T)-P.reduce((a,p,i)=>a+(i!==2&&p?p.km:0),0)))}
+ if(g>42&&T>=15){const big=T>45;put(0,'장거리',big?.36:.45,Math.min(far,Math.max(5,Math.round(long*1.2))));put(6,'회복',big?.11:.15,10);P[2].km=Math.min(P[2].km,P[0].km,Math.max(3,Math.round(T)-P.reduce((a,p,i)=>a+(i!==2&&p?p.km:0),0)))}
  return{P,W,g,T}}
 const planOf=s=>{const w=weekPlan(),p=w.P[D(s).getDay()]||{kind:'',km:0};if(s!==today()||!p.km||p.kind==='회복')return p;
  const y=sum(pick(shift(s,-1))).km;return y>=Math.max(15,w.T*.35)?{kind:'회복',km:Math.min(p.km,6),easy:true}:p};
