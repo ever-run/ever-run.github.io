@@ -350,13 +350,14 @@ const okDays=()=>new Set(rows().filter(x=>x.type==='strength'&&!x.plan).map(x=>x
 function mission(M){if(!dailyOn())return'';const Y=+M.slice(0,4),t=today();if(M>t.slice(0,7)||!data[Y]?.ready||!data[+t.slice(0,4)]?.ready)return'';const ok=okDays(),first=[...ok].sort()[0]||t,end=M+'-'+p2(new Date(Y,+M.slice(5),0).getDate()),from=first>M+'-01'?first:M+'-01';if(from>end)return'';
  const to=end<t?end:t,D0=[];for(let d=from;d<=to;d=shift(d,1))D0.push(d);const miss=D0.filter(d=>!ok.has(d)&&d<t),done=D0.length-D0.filter(d=>!ok.has(d)).length,m=+M.slice(5)+'월',over=end<t;
  return miss.length?`<p class="mis no"><b>${m} 미션 실패</b> ${miss.length>3?miss.length+'일':miss.map(d=>+d.slice(8)+'일').join(', ')} 놓침</p>`:over||ok.has(end)?`<p class="mis"><b>${m} 미션 성공</b></p>`:done?`<p class="mis"><b>${m} 미션 ${done}일째 성공 중</b></p>`:''}
-/* 추천: 이번 주가 시작하기 전 4주의 주 평균보다 10%까지만 늘리고, 목표 종목에 따라 한 주 거리와 장거리의 상한을 둔다. 한 주 동안은 같은 계획이 유지된다 */
+/* 추천: 이번 주가 시작하기 전 4주의 주 평균보다 10%까지만 늘리고, 목표 종목에 따라 한 주 거리와 장거리의 상한을 둔다. 한 주 동안은 같은 계획이 유지된다. 풀코스 목표가 있으면 일요일 장거리 비중을 높이고 그만큼 화요일과 토요일을 줄인다 */
 const goalDist=()=>num(goals.full)?42.195:num(goals.rt?.half)?21.0975:num(goals.rt?.['10k'])?10:num(goals.rt?.['5k'])?5:0;
 function weekPlan(){const t=today(),ws=weekStart(t),from=shift(ws,-28),R=rows().filter(r=>r.type==='run'&&!r.plan&&Z(r.km)),cut=(a,b)=>R.filter(r=>r.date>=a&&r.date<b);
  let B=cut(from,ws),n=4;if(B.length){const f=R.reduce((m,r)=>r.date<m?r.date:m,ws);if(f>from)n=Math.max(1,Math.ceil(Math.round((D(ws)-D(f))/864e5)/7))}else{B=cut(ws,t);n=1}
  const W=B.reduce((a,r)=>a+r.km,0)/n,g=goalDist(),[cap,far]={42.195:[80,32],21.0975:[60,18],10:[50,14],5:[40,10]}[g]||[50,16],T=Math.min(W*1.1,Math.max(cap,W)),long=B.reduce((m,r)=>Math.max(m,r.km),0),P=Array(7).fill(null),put=(d,kind,share,max)=>{P[d]={kind,km:Math.min(max,Math.max(3,Math.round(T*share)))}};
  if(T<15){put(0,'이지',.4,6);put(2,'이지',.3,6);put(4,'이지',.3,6)}
  else{const q=g&&g<=10?.06:0,big=T>45;put(0,'장거리',(big?.32:.39)-q,Math.min(far,Math.max(5,Math.round(long*1.2))));put(2,'이지',(big?.2:.22)+q,16);if(big)put(3,'이지',.15,14);put(4,g&&B.length>=6?'템포':'이지',big?.2:.22,12);put(6,'회복',big?.13:.17,10)}
+ if(g>42&&T>=15){const big=T>45;put(0,'장거리',big?.36:.45,Math.min(far,Math.max(5,Math.round(long*1.2))));put(6,'회복',big?.11:.15,10);P[2].km=Math.min(16,Math.max(3,Math.round(T)-P.reduce((a,p,i)=>a+(i!==2&&p?p.km:0),0)))}
  return{P,W,g,T}}
 const planOf=s=>{const w=weekPlan(),p=w.P[D(s).getDay()]||{kind:'',km:0};if(s!==today()||!p.km||p.kind==='회복')return p;
  const y=sum(pick(shift(s,-1))).km;return y>=Math.max(15,w.T*.35)?{kind:'회복',km:Math.min(p.km,6),easy:true}:p};
@@ -366,7 +367,7 @@ const fullEq=()=>{if(num(goals.full))return num(goals.full);for(const[k,d]of[['h
 const zone=k=>{const f=fullEq(),z=ZONE[k];if(!f||!z)return'';const b=Math.floor(f/42.195);return pace(b+z[0],1)+'~'+pace(b+z[1],1)+'/km'};
 const EN={이지:'(Easy)',템포:'(Tempo)'},HOW={이지:'옆 사람과 편하게 이야기할 수 있는 속도로 달려요.',템포:'10분쯤 천천히 몸을 푼 뒤, 짧은 말만 할 수 있을 만큼 조금 힘들게 달리고, 마지막은 천천히 마무리해요.',회복:'이지보다 더 천천히, 다리를 푸는 느낌으로 달려요.',장거리:'천천히 시작해 끝까지 같은 속도로 오래 달려요.'};
 function todo(){const d=S.day,t=today();if(d<t||!goalsReady||pick(d,'run').some(x=>!x.plan)||[t,shift(weekStart(t),-28)].some(x=>!data[+x.slice(0,4)]?.ready))return'';
- const p=planOf(d),{W,g}=weekPlan(),w=d===t?'오늘':'이날',z=p.km?zone(p.kind):'',why=p.easy?'어제 길게 달려서 가볍게 추천해요.':(W?`${g?'대회 목표와 ':''}최근 4주 달린 거리에 맞춘 추천이에요.`:'최근 달린 기록이 없어 짧게 추천해요.')+(g?'':` 대회기록에서 대회 목표를 설정하면 ${w} 달릴 속도도 추천해요.`);
+ const p=planOf(d),{W,g}=weekPlan(),w=d===t?'오늘':'이날',z=p.km?zone(p.kind):'',why=p.easy?'어제 길게 달려서 가볍게 추천해요.':(W?`${g>42?'풀코스 목표와 ':g?'대회 목표와 ':''}최근 4주 달린 거리에 맞춘 추천이에요.`:'최근 달린 기록이 없어 짧게 추천해요.')+(g>42?'':` 대회기록에서 풀코스 목표를 설정하면 풀코스 준비에 맞춰 ${g?'':'거리와 속도를 '}추천해요.`);
  return`<section><h2>${w} 달릴 기록(추천)</h2><p class="hint">${why}</p>${p.km?`<div class="rec"><div class="log"><div class="t"><strong>${E(p.kind)}${EN[p.kind]||''}</strong></div><div class="big n">${km(p.km)}<small>km</small></div>${z?`<p>${z}</p>`:''}</div><p>${HOW[p.kind]||''}</p></div>`:'<p><b>쉬는 날</b></p>'}</section>`}
 const DW=[1,2,3,4,5,6,0];
 /* 월·연 결산: 심박과 메모는 넣지 않는다. K는 '2026-12' 또는 '2026' */
