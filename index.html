@@ -363,10 +363,10 @@ const planSum=s=>s<weekStart(today())?0:weekPlan().P.reduce((a,p)=>a+(p?.km||0),
 const ZONE={이지:[35,70],장거리:[30,60],회복:[60,90],템포:[-20,-5]};
 const fullEq=()=>{if(num(goals.full))return num(goals.full);for(const[k,d]of[['half',21.0975],['10k',10],['5k',5]]){const t=num(goals.rt?.[k]);if(t)return t*(42.195/d)**1.06}return 0};
 const zone=k=>{const f=fullEq(),z=ZONE[k];if(!f||!z)return'';const b=Math.floor(f/42.195);return pace(b+z[0],1)+'~'+pace(b+z[1],1)+'/km'};
-const HOW={이지:'옆 사람과 편하게 이야기할 수 있는 속도로 달려요.',템포:'10분쯤 천천히 몸을 푼 뒤, 짧은 말만 할 수 있을 만큼 조금 힘들게 달리고, 마지막은 천천히 마무리해요.',회복:'이지보다 더 천천히, 다리를 푸는 느낌으로 달려요.',장거리:'천천히 시작해 끝까지 같은 속도로 오래 달려요.'};
+const EN={이지:'(Easy)',템포:'(Tempo)'},HOW={이지:'옆 사람과 편하게 이야기할 수 있는 속도로 달려요.',템포:'10분쯤 천천히 몸을 푼 뒤, 짧은 말만 할 수 있을 만큼 조금 힘들게 달리고, 마지막은 천천히 마무리해요.',회복:'이지보다 더 천천히, 다리를 푸는 느낌으로 달려요.',장거리:'천천히 시작해 끝까지 같은 속도로 오래 달려요.'};
 function todo(){const d=S.day,t=today();if(d<t||!goalsReady||pick(d,'run').some(x=>!x.plan)||[t,shift(weekStart(t),-28)].some(x=>!data[+x.slice(0,4)]?.ready))return'';
  const p=planOf(d),{W,g}=weekPlan(),w=d===t?'오늘':'이날',z=p.km?zone(p.kind):'',why=p.easy?'어제 길게 달려서 가볍게 추천해요.':(W?`${g?'대회 목표와 ':''}최근 4주 달린 거리에 맞춘 추천이에요.`:'최근 달린 기록이 없어 짧게 추천해요.')+(g?'':` 대회기록에서 대회 목표를 설정하면 ${w} 달릴 속도도 추천해요.`);
- return`<section><h2>${w} 달릴 기록(추천)</h2><p class="hint">${why}</p>${p.km?`<div class="rec"><div class="log"><div class="t"><strong>${E(p.kind)}</strong></div><div class="big n">${km(p.km)}<small>km</small></div>${z?`<p>${z}</p>`:''}</div><p>${HOW[p.kind]||''}</p></div>`:'<p><b>쉬는 날</b></p>'}</section>`}
+ return`<section><h2>${w} 달릴 기록(추천)</h2><p class="hint">${why}</p>${p.km?`<div class="rec"><div class="log"><div class="t"><strong>${E(p.kind)}${EN[p.kind]||''}</strong></div><div class="big n">${km(p.km)}<small>km</small></div>${z?`<p>${z}</p>`:''}</div><p>${HOW[p.kind]||''}</p></div>`:'<p><b>쉬는 날</b></p>'}</section>`}
 const DW=[1,2,3,4,5,6,0];
 /* 월·연 결산: 심박과 메모는 넣지 않는다. K는 '2026-12' 또는 '2026' */
 const isY=K=>K.length===4,perT=K=>isY(K)?K+'년':K.slice(0,4)+'년 '+ +K.slice(5)+'월',perOf=(rs,K)=>rs.filter(r=>!r.plan&&r.date.startsWith(isY(K)?K+'-':K));
