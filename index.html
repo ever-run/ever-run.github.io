@@ -229,7 +229,7 @@ function need(y){if(!db||data[y])return;const o=data[y]={rows:[],ready:false,lat
 const rows=()=>Object.values(data).flatMap(o=>o.rows);
 const pick=(pre,t)=>rows().filter(r=>r.date.startsWith(pre)&&(!t||r.type===t));
 function sum(rs){const d=rs.filter(r=>!r.plan),a=d.filter(r=>r.type==='run'),timed=a.filter(r=>r.sec&&r.km);
- return{km:a.reduce((x,r)=>x+(r.km||0),0),n:a.length,sec:a.reduce((x,r)=>x+(r.sec||0),0),pace:pace(timed.reduce((x,r)=>x+r.sec,0),timed.reduce((x,r)=>x+r.km,0)),st:d.filter(r=>r.type==='strength').length}}
+ return{km:a.reduce((x,r)=>x+(r.km||0),0),n:new Set(a.map(r=>r.date)).size,sec:a.reduce((x,r)=>x+(r.sec||0),0),pace:pace(timed.reduce((x,r)=>x+r.sec,0),timed.reduce((x,r)=>x+r.km,0)),st:d.filter(r=>r.type==='strength').length}}
 let slow=false;const adm=()=>RW.me?.role==='admin',lead=()=>adm()||RW.me?.role==='sub';
 function note(){const v=Object.values(data);const m=slow?'인터넷 연결이 끊겨서 최신 기록이 아닐 수 있어요.':v.some(o=>o.err)?'기록을 불러오지 못했어요. 페이지를 다시 열어 주세요.':v.some(o=>o.late)?'연결이 느려서 최신 기록이 아닐 수 있어요.':'';
  $('state').hidden=!m;$('state').firstChild.textContent=m}
@@ -245,7 +245,7 @@ function onCrew(c){pend=c.members.filter(v=>v.status==='pending');crewL=[...c.me
 const mans=()=>adm()?rivals.filter(v=>!v.real):[];
 const Z=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:0,rd=v=>Math.round(v*100)/100;
 const weekStart=s=>shift(s,-D(s).getDay());
-const tot=rs=>{const o={km:0,n:0,sec:0,tk:0,lo:0,st:0};for(const x of rs){if(x.plan)continue;if(x.type==='strength'){o.st++;continue}const k=Z(x.km),t=Z(x.sec);o.km+=k;o.n++;o.sec+=t;if(t)o.tk+=k;o.lo=Math.max(o.lo,k)}o.km=rd(o.km);o.tk=rd(o.tk);return o};
+const tot=rs=>{const o={km:0,n:0,sec:0,tk:0,lo:0,st:0},ds=new Set;for(const x of rs){if(x.plan)continue;if(x.type==='strength'){o.st++;continue}const k=Z(x.km),t=Z(x.sec);o.km+=k;ds.add(x.date);o.sec+=t;if(t)o.tk+=k;o.lo=Math.max(o.lo,k)}o.n=ds.size;o.km=rd(o.km);o.tk=rd(o.tk);return o};
 const inP=(rs,p,k)=>rs.filter(x=>p==='day'?x.date===k:p==='week'?x.date>=k&&x.date<=shift(k,6):x.date.startsWith(p==='year'?k+'-':k));
 const MET={km:['거리',v=>km(v)+'km'],n:['달린 횟수',v=>v+'회'],sec:['달린 시간',v=>v?hms(v):'–'],st:['보강훈련',v=>v+'회']};
 const book=rs=>{const m={};for(const x of rs)m[x.date]=(m[x.date]||0)+Z(x.km);const mo={};for(const k in m)mo[k.slice(0,7)]=(mo[k.slice(0,7)]||0)+m[k];return{day:k=>rd(m[k]||0),mon:k=>rd(mo[k]||0)}};
