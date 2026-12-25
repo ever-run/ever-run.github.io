@@ -593,6 +593,9 @@ document.addEventListener('change',async e=>{const t=e.target,s=sheet;if(t.id===
 /* PC: 캡처를 끌어다 놓거나 붙여 넣기 */
 function dropShots(fl,e){const f=[...fl||[]].filter(x=>/^image\//.test(x.type));if(!f.length||!db)return;e.preventDefault();if(busy||sheet&&sheet.mode!=='garmin')return toast('열려 있는 창을 닫고 다시 올려 주세요.');if(!sheet)S.tab==='race'?act.rcshot():act.garmin();readShots(f)}
 document.addEventListener('paste',e=>dropShots(e.clipboardData?.files,e));document.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files'))e.preventDefault()});document.addEventListener('drop',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();dropShots(e.dataTransfer.files,e)}});
+const andr=/Android/i.test(navigator.userAgent);if(andr)$('shot').accept='image/*';
+function pickPho(id){const el=$(id);if(andr||!window.showOpenFilePicker||!matchMedia('(pointer:fine)').matches)return el.click();
+ showOpenFilePicker({id:'photos',startIn:'pictures',multiple:el.multiple,types:[{description:'사진',accept:{'image/*':['.png','.jpg','.jpeg','.webp']}}]}).then(h=>Promise.all(h.map(x=>x.getFile()))).then(L=>{const d=new DataTransfer;L.forEach(f=>d.items.add(f));el.files=d.files;el.dispatchEvent(new Event('change'))}).catch(e=>{if(e?.name!=='AbortError')el.click()})}
 $('shot').onchange=e=>{const f=[...e.target.files];e.target.value='';readShots(f)};
 document.addEventListener('toggle',e=>{if(e.target.dataset?.mop)S.mop=e.target.open},true);
 /* 계정과 회원 관리 창 */
@@ -710,7 +713,7 @@ const act={
  plan:()=>open_({mode:'plan',drafts:[{daily:dailyOn(),items:DW.map(i=>({kind:goals.plan?.[i]?.kind||'이지',km:Z(goals.plan?.[i]?.km)||''}))}]}),
  tick:t=>{const n=t.dataset.v;openPick=false;tick(o=>{o.set.has(n)?o.set.delete(n):o.set.add(n)})},pick:t=>{const n=t.dataset.v;openPick=!!t.closest('details');tick((o,q)=>{if(o.picks.has(n)){o.picks.delete(n);return}if(o.picks.size>=q){toast(`${q}개를 모두 골랐어요. 바꾸려면 고른 운동을 먼저 빼 주세요.`);if(!o.busy)delete ck[S.day];return false}o.picks.add(n)})},same:()=>{const l=lastPick(S.day);if(l)tick((o,q)=>{for(const n of l.picks||l.items.map(i=>i.name))if(o.picks.size<q&&allChecks().some(i=>i.name===n))o.picks.add(n)})},
  checks:()=>open_({mode:'checks',drafts:[{items:allChecks().map(i=>({...i,days:[...(i.days||[])]})),count:num(goals.count)||4}]}),
- digest:()=>{open_({mode:'digest',h:1080,day:S.tab==='year'?String(S.year):S.tab==='today'?S.day:S.month,drafts:[{text:''}]});makeDig()},dsize:t=>{sheet.h=+t.dataset.v;makeDig()},dpho:t=>{if(t.dataset.v==='1')$('pho').click();else if(sheet.ph){sheet.ph=null;sheet.h=1080;makeDig()}},
+ digest:()=>{open_({mode:'digest',h:1080,day:S.tab==='year'?String(S.year):S.tab==='today'?S.day:S.month,drafts:[{text:''}]});makeDig()},dsize:t=>{sheet.h=+t.dataset.v;makeDig()},dpho:t=>{if(t.dataset.v==='1')pickPho('pho');else if(sheet.ph){sheet.ph=null;sheet.h=1080;makeDig()}},
  dcopy:async()=>{const t=$('f0-text');try{await navigator.clipboard.writeText(t.value);toast('글을 복사했어요. 모임 대화방에 붙여 넣으세요.')}catch{t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}toast(ok?'글을 복사했어요. 모임 대화방에 붙여 넣으세요.':'복사가 막혀 있어요. 선택된 글을 길게 눌러 복사하세요.')}},
  dsave:async t=>{if(!digBlobs.length||!dl)return;t.disabled=true;const d=sheet.day,B=digBlobs;try{for(const[i,b]of B.entries())await dl.save({filename:`EVER-RUN_${d}${B.length>1?'_'+(i+1):''}.${b.type==='image/jpeg'?'jpg':'png'}`,data:b});toast('이미지를 저장했어요.')}catch(e){if(e?.code!=='declined')toast('이 화면에서는 이미지를 저장할 수 없어요. 이미지를 길게 누르거나 화면을 캡처하세요.')}t.disabled=false},
  cp:t=>{S.c.p=t.dataset.v;if(S.c.p==='day')S.c.m='km';S.c.k=curK(S.c.p);render()},cm:t=>{S.c.m=t.dataset.v;render()},opp:t=>{S.c.o=t.dataset.v;render()},
@@ -722,7 +725,7 @@ const act={
  day:t=>{S.day=t.dataset.v;S.tab==='today'?render():go('today')},now:()=>{const t=today(),y=+t.slice(0,4);if(S.tab==='today')S.day=t;else if(S.tab==='month')S.month=t.slice(0,7);else if(S.tab==='year')S.year=y;else if(S.tab==='race')S.ry=y;else if(S.c.v==='run')S.td=t;else S.c.k=curK(S.c.p);render()},mon:t=>{S.month=t.dataset.v;go('month')},
  run:()=>open_({mode:'run',drafts:[newRun(S.day)]}),str:()=>open_({mode:'strength',drafts:[newStr(S.day)]}),
  garmin:()=>{open_({mode:'garmin',day:S.day>today()?today():S.day,drafts:[],msg:''});},
- file:()=>$('shot').click(),stop:()=>ctl?.abort(),close:close_,csv,backup,restore:()=>$('bak').click(),
+ file:()=>pickPho('shot'),stop:()=>ctl?.abort(),close:close_,csv,backup,restore:()=>$('bak').click(),
  gomg:()=>{S.month=today().slice(0,7);go('month');document.querySelector('#main .tg')?.scrollIntoView({block:'center'});if(goalsReady)open_({mode:'goal',drafts:[{month:goals.month||''}]})},
  goal:()=>open_({mode:'goal',drafts:[{month:goals.month||''}]}),
  rgoal:()=>{if(!goalsReady)return toast('저장된 목표를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');const d={aim:goals.aim||''};for(const k of RK){const v=rGoal(k);d[k+'h']=Math.floor(v/3600)||'';d[k+'m']=v?Math.floor(v%3600/60):'';d[k+'s']=v?v%60:''}open_({mode:'rgoal',drafts:[d]})},
