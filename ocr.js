@@ -96,7 +96,7 @@ function best(p,today=now()){const A=[p,...(p.alts||[])].map(q=>{const o=parts0(
  /* 거리가 시간, 페이스와 어긋나면 다른 그림에서 읽은 거리나 한 글자만 다른 거리 중 꼭 맞는 것으로 바꾼다 */
  if(t.km&&!fits(t)){const off=k=>Math.abs(t.sec/k-t.pace),s=String(t.km),C=A.flatMap(a=>a.o.map(x=>x.km)).filter(Boolean);let k=C.sort((a,b)=>off(a)-off(b))[0];if(off(k)>4){k=0;for(let i=0;i<s.length;i++)if(/\d/.test(s[i]))for(let n=0;n<10;n++){const v=+(s.slice(0,i)+n+s.slice(i+1));if(v>.3&&off(v)<=1.5&&(!k||off(v)<off(k)))k=v}}if(k&&k!==t.km){t.km=k;t.fixed=true}}
  if(t.max&&t.hr&&t.max<=t.hr)t.max=null;return o}
-const full=(p,race)=>{if(race){const R=raceOf(p,now(),'');return R.length>1||!!(R[0]&&R[0].sure&&R[0].date)};const a=Array.isArray(p)?p:best(p);if(a.length>1)return a.every(o=>o.sec&&o.date);const o=a[0];return o.km?!!(o.sec&&o.date&&o.q>=4&&fits(o)&&!o.fixed&&!(o.lab&&!o.hr)):['hr','max','cad','elev','kcal'].filter(k=>o[k]).length>2};
+const full=(p,race)=>{if(race){const R=raceOf(p,now(),'');return R.length>1||!!(R[0]&&R[0].sure&&R[0].date.length===10)};const a=Array.isArray(p)?p:best(p);if(a.length>1)return a.every(o=>o.sec&&o.date);const o=a[0];return o.km?!!(o.sec&&o.date&&o.q>=4&&fits(o)&&!o.fixed&&!(o.lab&&!o.hr)):['hr','max','cad','elev','kcal'].filter(k=>o[k]).length>2};
 const parts1=(p,today)=>best(p,today);
 /* 활동 목록 화면: 거리가 붙은 줄이 여러 개이고 날짜도 여러 개면 날짜마다 나눈다 */
 function parts0(p,today){const L=body(p),dl=L.filter(l=>date(l.t,today)),km=L.filter(l=>/(?<![\d.,])\d{1,3}[.,]\d{1,2}\s?km(?!\s?\/?\s?h)/.test(l.t));
@@ -146,7 +146,9 @@ function raceOf(p,today,me){const key=s=>String(s||'').replace(/\s/g,''),K=key(m
  if(d==='etc'&&!ult&&c.km<43&&sec/c.km>1000){d='';c={dist:''}}
  if(!d&&mar&&!ult&&sec>=9900&&sec<=25200){d='full';u.push('종목을 시간으로 짐작했어요')}else if(!d&&mar&&!ult&&sec>=4800&&sec<=8400){d='half';u.push('종목을 시간으로 짐작했어요')}else if(!d)u.push('종목을 못 읽었어요');else if(d==='10k'&&sec>5400||d==='5k'&&sec>2700)u.push('종목이 맞는지 사진을 봐 주세요');
  if(ult&&!(sec%60)&&!(sec%3600))u.push('분을 못 읽었을 수 있어요');
- return[{name:(O.filter(o=>o.nm).sort((a,b)=>b.nq-a.nq)[0]?.nm||'').slice(0,60),date:O.find(o=>o.date)?.date||'',dist:d||'etc',km:c.km||'',sec,place:O.find(o=>o.place)?.place||'',unsure:u.join('. '),sure:!!c.dist}]}
+ return[{name:(O.filter(o=>o.nm).sort((a,b)=>b.nq-a.nq)[0]?.nm||'').slice(0,60),date:O.find(o=>o.date)?.date||ym(S.flatMap(x=>x.rs),today),dist:d||'etc',km:c.km||'',sec,place:O.find(o=>o.place)?.place||'',unsure:u.join('. '),sure:!!c.dist}]}
+/* 온전한 날짜가 없으면 연도와 월, 그것도 없으면 연도만. 서로 다른 연도가 보이면 고르지 않는다 */
+function ym(L,today){const t=L.join('\n'),A=[...t.matchAll(/(?<!\d)(20[0-2]\d)\s?[년.\-/]\s?(1[0-2]|0?[1-9])(?!\d|\s?[.:]\s?\d)(?:\s?월)?/g)].map(m=>m[1]+'-'+m[2].padStart(2,'0')),Y=[...t.matchAll(/(?<![\d,:])(20[0-2]\d)(?![\d,:]|\s?(?:km|위|m\b))/gi)].map(m=>m[1]),one=a=>{const s=new Set(a.filter(x=>x<=today));return s.size===1?[...s][0]:''};return new Set(Y).size>1?'':one(A)||one(Y)}
 function races(ps,today,me){const out=[],note=[],miss=[];for(const p of ps){const R=raceOf(p,today,me);if(!R.length)miss.push(p.i);for(const{sure,...o}of R)out.push({...o,src:[p.i]})}
  if(miss.length)note.push(`${miss.length}장에서는 대회 기록을 찾지 못했어요.`);return{races:out,miss,note:note.join(' ')}}
 return{read,runs,races}})();
