@@ -412,7 +412,7 @@ async function digImgs(o,H){await fonts();const F='"Noto Sans KR","Apple SD Goth
  g.fillStyle='#ffd6de';g.fillRect(0,0,1080,H);g.fillStyle='#ff9db3';g.beginPath();quad(-134,46,-10,1090);g.fill();
  T(D?nice(o.K):perT(o.K),64,O+106,'700 38px '+F);if(LOGOC.naturalWidth)g.drawImage(LOGOC,620,O+56,400,400*LOGOC.naturalHeight/LOGOC.naturalWidth);else T('EVER-RUN',1016,O+116,'900 60px '+F,'right');
  const st=D&&!o.x.n,v=st?String(o.did.length):km(o.x.km),u=st?'가지 보강':'km',uf=st?`700 ${72*s}px ${F}`:`italic 900 ${120*s}px ${N}`,uw=wd(u,uf);let z=360*s;const vf=()=>`italic 900 ${z}px ${N}`;while(wd(v,vf())>936-uw&&z>120)z-=6;const vw=wd(v,vf());
- g.save();g.beginPath();[[-520,-160],[-151,-56],[-47,200]].forEach(([a,b])=>quad(a,b,0,1080));g.clip();T(v,60,y,vf(),'left',2000);g.restore();T(u,60+vw+16*s,y,uf);
+ T(v,60,y,vf(),'left',2000);T(u,60+vw+16*s,y,uf);
  /* 요약: [제목, 값, 단위] */
  const R=rows().filter(r=>r.type==='run'&&!r.plan&&r.date<=o.K),wk=D?sum(R.filter(r=>r.date>=weekStart(o.K))).km:0,mo=D?sum(R.filter(r=>r.date.startsWith(o.K.slice(0,7)))).km:0,tm=hrs(o.x.sec||0).split(/(?=시간)/),
   L=[...(D?[]:[['달리기',String(o.x.n),'일']]),...(o.x.n&&o.x.sec?[['시간',...tm],['평균 페이스',pace(o.x.sec,o.x.tk)]]:[]),...(wk?[['이번 주',km(wk),'km']]:[]),...(mo?[[+o.K.slice(5,7)+'월',km(mo),'km']]:[]),...(!D&&o.st.size?[['보강',String(o.st.size),'일']]:[])],
