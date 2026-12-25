@@ -37,7 +37,7 @@ const SN={kakao:'카카오',google:'구글'},ASK='https://open.kakao.com/me/77ru
 let sOpen=/[?&]social\b/.test(location.search),tk=null,back=null;
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const social={state:null,cb:null,name:SN,
- async go(p,act){const v=hex(crypto.getRandomValues(new Uint8Array(32)));LS.set('rw-sv',JSON.stringify({v,act,p,at:Date.now()}));location.href=C.url+'/functions/v1/social/start?p='+p+'&c='+hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))},
+ async go(p,act,re){const v=hex(crypto.getRandomValues(new Uint8Array(32)));LS.set('rw-sv',JSON.stringify({v,act,p,at:Date.now()}));location.href=C.url+'/functions/v1/social/start?p='+p+(re?'&re=1':'')+'&c='+hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))},
  async load(){social.state=await call('social',{p_act:'state'},8000).catch(()=>null);social.cb?.();return social.state}};
 {const h=/^#sl(-error)?=(\w+)$/.exec(location.hash);if(h){let s=null;try{s=JSON.parse(LS.get('rw-sv'))}catch{}LS.set('rw-sv',null);history.replaceState(null,'',location.pathname+location.search+(s?.act==='link'?'#my':''));
  if(h[1])back={act:s?.act,err:h[2]==='cancel'?'로그인을 취소했어요.':h[2]==='setup'?'아직 준비 중이에요. 조금 뒤에 다시 해 주세요.':'계정을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.'};
