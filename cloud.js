@@ -73,21 +73,26 @@ async function nudge(s){if(!s?.must)return;const late=s.now>=s.must,w=+LS.get('r
  const d=new Date(s.must),g=G();return new Promise(ok=>{g.hidden=false;g.innerHTML=`<div class="gb"><h1>EVER-RUN</h1><form novalidate><h2>카카오나 구글 계정을 연결해 주세요</h2><p class="gh" style="margin:0 0 8px">${late?'이제 연결해야 쓸 수 있어요. 지금까지의 기록은 그대로 있어요.':`한 번만 연결하면 다음부터 비밀번호 대신 버튼 하나로 들어와요. <b>${d.getMonth()+1}월 ${d.getDate()}일</b>부터는 연결해야 쓸 수 있어요. 기록은 그대로예요.`}</p>${sBtns('연결하기','link')}<p class="gh">둘 다 연결해도 돼요. 이메일이나 전화번호는 받지 않아요.</p>${late?'':'<button type="button" id="gl">일주일 뒤에 다시 보기</button>'}${askA}</form></div>`;wire(g);
   const l=document.getElementById('gl');if(l)l.onclick=()=>{LS.set('rw-later',Date.now());g.hidden=true;g.innerHTML='';ok()}})}
 function wait(name){const g=G();g.hidden=false;g.innerHTML=`<div class="gb"><h1>EVER-RUN</h1><h2></h2><p>운영자에게 신청했다고 알려 주세요. 승인되면 이 화면이 저절로 바뀌어요.</p><button class="go" id="gr">다시 확인</button><button id="gx">다른 이름으로 들어가기</button></div>`;g.querySelector('h2').textContent=name+'님, 승인을 기다리고 있어요.';document.getElementById('gr').onclick=enter;document.getElementById('gx').onclick=logout;clearTimeout(timer);timer=setTimeout(enter,30000)}
-/* 가입 신청 알림: 운영자와 부운영자가 이 기기에서 켜고 끈다. 다른 회원이 이 기기로 들어오면 꺼진다 */
+/* 가입 신청 알림: 운영자와 부운영자가 이 기기에서 켜고 끈다. 로그아웃하거나 다른 회원이 들어오면 멈추고,
+   운영자가 다시 들어오면 저절로 다시 켠다. 직접 끈 기기(rw-push 가 0)는 켜지 않는다. 'lost'는 켜 두었는데 허용이 풀린 상태 */
 const lead=()=>me?.role==='admin'||me?.role==='sub',pushOK=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 const push={st:'',cb:null,set(v){if(v!==push.st){push.st=v;push.cb?.()}},
  async sub(){const g=await navigator.serviceWorker.getRegistration();return g?await g.pushManager.getSubscription():null},
- async sync(){try{if(!pushOK())return push.set('none');const s=await push.sub();if(!lead()){if(s)await push.off();return}
-  push.set(Notification.permission==='denied'?'denied':s&&(await call('push',{p_act:'has',p_sub:{endpoint:s.endpoint}})).on?'on':'off')}catch{push.set('off')}},
+ async sync(){let s=null;try{if(!pushOK())return push.set('none');s=await push.sub();if(!lead()){if(s)await push.drop();return}
+  const p=Notification.permission,w=LS.get('rw-push');if(p==='denied')return push.set('denied');
+  if(s&&(await call('push',{p_act:'has',p_sub:{endpoint:s.endpoint}})).on){LS.set('rw-push',1);return push.set('on')}
+  if(p==='granted'&&w!=='0')return void await push.on();
+  push.set(w==='1'?'lost':'off')}catch{push.set(s?'on':'off')}},
  async on(){if(await Notification.requestPermission()!=='granted'){push.set(Notification.permission==='denied'?'denied':'off');return false}
   const{key}=await call('push',{p_act:'key'});if(!key)throw new Error('no_key');await navigator.serviceWorker.register('sw.js');const g=await navigator.serviceWorker.ready;
   await(await g.pushManager.getSubscription())?.unsubscribe();
-  const s=(await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})).toJSON();await call('push',{p_act:'on',p_sub:{endpoint:s.endpoint,p256dh:s.keys.p256dh,auth:s.keys.auth}});push.set('on');return true},
- async off(){if(!pushOK())return;const s=await push.sub();if(s){await call('push',{p_act:'off',p_sub:{endpoint:s.endpoint}}).catch(()=>{});await s.unsubscribe()}push.set('off')}};
+  const s=(await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})).toJSON();await call('push',{p_act:'on',p_sub:{endpoint:s.endpoint,p256dh:s.keys.p256dh,auth:s.keys.auth}});LS.set('rw-push',1);push.set('on');return true},
+ async off(){LS.set('rw-push',0);await push.drop()},
+ async drop(){if(!pushOK())return;const s=await push.sub();if(s){await call('push',{p_act:'off',p_sub:{endpoint:s.endpoint}}).catch(()=>{});await s.unsubscribe()}push.set('off')}};
 let done;const ready=new Promise(r=>done=r);
 async function enter(){clearTimeout(timer);let r,so=social.load();try{r=await pull()}catch{const g=G();g.hidden=false;g.innerHTML='<div class="gb"><h1>EVER-RUN</h1><p>연결하지 못했어요. 인터넷을 확인해 주세요.</p><button class="go" id="gr">다시 연결</button></div>';document.getElementById('gr').onclick=enter;return}
  if(r.status==='ok'){if(tk&&back?.act==='link'){const x=await call('social',{p_act:'link',...tk}).catch(()=>({error:'net'}));tk=null;so=social.load();back.msg=x.error?say(x):SN[x.provider]+' 계정을 연결했어요.';if(!x.error)LS.set('rw-last',x.provider)}else if(back?.act==='link')back.msg=back.err;G().hidden=true;G().innerHTML='';await nudge(await so);tick();push.sync();return done()}if(r.status==='pending')return wait(r.name);token=null;LS.set('rw-token',null);door()}
-async function logout(){try{await push.off()}catch{}try{await call('logout')}catch{}LS.set('rw-token',null);location.reload()}
+async function logout(){try{await push.drop()}catch{}try{await call('logout')}catch{}LS.set('rw-token',null);location.reload()}
 document.addEventListener('DOMContentLoaded',()=>{if(/KAKAOTALK/i.test(navigator.userAgent))location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);
  if(!C.url){G().hidden=false;G().innerHTML='<div class="gb"><h1>EVER-RUN</h1><p>아직 준비 중이에요.</p></div>';return}token&&!(tk&&back.act==='login')?enter():door()});
 return{ready,social,get note(){const t=back?.msg;back=null;return t},db,dl,call,say,push,logout,newId,get me(){return me},async refresh(){await pulling?.catch(()=>{});ver=null;return pull()},onCrew:f=>{crewSubs.add(f);if(crew)f(crew)},once:f=>onceSubs.add(f),onError:f=>errSubs.add(f)}})();
