@@ -487,7 +487,7 @@ async function phoImg(o,H,ph,px){await fonts();const F='"Noto Sans KR","Apple SD
  for(const[y,q,a,up]of[[0,top,A,0],[H-bot,bot,B,1]]){const m=g.createLinearGradient(0,y,0,y+q);[[0,a],[.55,a*.8],[1,0]].forEach(([s,v])=>m.addColorStop(up?1-s:s,`rgba(0,0,0,${v})`));g.fillStyle=m;g.fillRect(0,y,1080,q);const Y=up?H-(sh?152:90):R,z=up?(sh?480:560):sh?600:640,n=g.createRadialGradient(0,Y,0,0,Y,z);[[0,a+.18],[.5,a],[1,0]].forEach(([s,v])=>n.addColorStop(s,`rgba(0,0,0,${v})`));g.fillStyle=n;g.fillRect(0,0,1080,H)}
  g.shadowColor='#000a';g.shadowBlur=14;g.shadowOffsetY=2;const T=(t,x,y,f,al='left',mw=940)=>{g.font=f;g.fillStyle='#fff';g.textAlign=al;g.fillText(t,x,y,mw)};
  const O=sh?168:64;if(LOGOW.naturalWidth)g.drawImage(LOGOW,676,O-6,340,340*LOGOW.naturalHeight/LOGOW.naturalWidth);else T('EVER-RUN',1016,O+60,'900 56px '+F,'right');
- let y=O;const one=(t,v,u,z)=>{y+=sh?30:34;T(t,64,y,`500 ${sh?30:34}px `+F);y+=z*.86;const f=`700 ${z}px ${N}`;g.font=f;const vw=g.measureText(v).width;T(v,62,y,f);if(u)T(u,62+vw+z*.1,y,`700 ${Math.round(z*.42)}px ${N}`);y+=sh?38:36};
+ let y=O;const one=(t,v,u,z)=>{y+=sh?30:34;T(t,64,y,`500 ${sh?30:34}px `+F);y+=z*.86;const f=`700 ${z}px ${N}`,[vi,vd='']=u==='km'?v.split(/(?=\.)/):[v];g.font=f;let vw=g.measureText(vi).width;T(vi,62,y,f);if(vd){const h=`700 ${z/2}px ${N}`;T(vd,62+vw,y,h);g.font=h;vw+=g.measureText(vd).width}if(u)T(u,62+vw+z*.1,y,`700 ${Math.round(z*.42)}px ${N}`);y+=sh?38:36};
  if(o.x.n)one('거리',km(o.x.km),'km',sh?146:168);else one('보강',String(o.did.length),'가지',sh?146:168);
  if(o.x.n&&o.x.sec){one('시간',hrs(o.x.sec),'',sh?82:96);one('평균 페이스',pace(o.x.sec,o.x.tk),'',sh?82:96)}
  const rs=rows().filter(r=>r.type==='run'&&!r.plan&&r.date===o.K),st=rs.length===1&&/^\d\d:\d\d$/.test(rs[0].start)?rs[0].start:'',q=+st.slice(0,2),e=H-(sh?130:64);
@@ -501,8 +501,8 @@ async function digImgs(o,H){await fonts();const F='"Noto Sans KR","Apple SD Goth
  const s=D?sh?1.25:1:sh?1.05:.7,y=D?sh?900:664:sh?600:400,O=sh?112:0,b=sh?1762:1020,card=(a,z)=>box(36,a,1008,z-a,sh?40:32,TH.card);
  g.fillStyle=TH.bg;g.fillRect(0,0,1080,H);if(TH.top){g.fillStyle=TH.top;g.fillRect(0,0,1080,y+(sh?96:D?70:52))}
  T(D?nice(o.K):perT(o.K),64,O+106,'700 38px '+F,'left',952,TH.h);const LG=TH.logo?LOGOW:LOGOC,lw=TH.logo?364:400;if(LG.naturalWidth)g.drawImage(LG,1020-lw,O+56,lw,lw*LG.naturalHeight/LG.naturalWidth);else T('EVER-RUN',1016,O+116,'900 60px '+F,'right');
- const st=D&&!o.x.n,v=st?String(o.did.length):km(o.x.km),u=st?'가지 보강':'km',uf=st?`700 ${72*s}px ${F}`:`italic 900 ${120*s}px ${N}`,uw=wd(u,uf);let z=360*s;const vf=()=>`italic 900 ${z}px ${N}`;while(wd(v,vf())>936-uw&&z>120)z-=6;const vw=wd(v,vf());
- T(v,60,y,vf(),'left',2000,TH.h);T(u,60+vw+16*s,y,uf,'left',952,TH.ac);
+ const st=D&&!o.x.n,v=st?String(o.did.length):km(o.x.km),u=st?'가지 보강':'km',uf=st?`700 ${72*s}px ${F}`:`italic 900 ${120*s}px ${N}`,uw=wd(u,uf);let z=360*s;const[vi,vd='']=v.split(/(?=\.)/),vf=(k=1)=>`italic 900 ${z*k}px ${N}`,vW=()=>wd(vi,vf())+(vd?wd(vd,vf(.5)):0);while(vW()>936-uw&&z>120)z-=6;const vw=vW();
+ T(vi,60,y,vf(),'left',2000,TH.h);if(vd)T(vd,60+wd(vi,vf()),y,vf(.5),'left',2000,TH.h);T(u,60+vw+16*s,y,uf,'left',952,TH.ac);
  /* 요약: [제목, 값, 단위] */
  const R=rows().filter(r=>r.type==='run'&&!r.plan&&r.date<=o.K),wk=D?sum(R.filter(r=>r.date>=weekStart(o.K))).km:0,mo=D?sum(R.filter(r=>r.date.startsWith(o.K.slice(0,7)))).km:0,tm=hrs(o.x.sec||0).split(/(?=시간)/),
   L=[...(D?[]:[['달리기',String(o.x.n),'일']]),...(o.x.n&&o.x.sec?[['시간',...tm],['평균 페이스',pace(o.x.sec,o.x.tk)]]:[]),...(wk?[['이번 주',km(wk),'km']]:[]),...(mo?[[+o.K.slice(5,7)+'월',km(mo),'km']]:[]),...(!D&&o.st.size?[['보강',String(o.st.size),'일']]:[])],
