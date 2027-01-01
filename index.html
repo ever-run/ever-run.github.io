@@ -497,7 +497,7 @@ const LOGOW=new Image();LOGOW.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgA
 /* 사진을 칸에 가득 채우고(px: 남는 쪽의 위치 0~100) 왼쪽 위에 기록, 아래에 날짜를 얹는다 */
 /* 스토리 여백: 사용자가 올린 인스타 화면에서 잰 값. 위 139px(계정, 음악), 아래 82px(댓글)이 가려진다 */
 /* 스티커 그림은 내 사진을 처음 고를 때만 받는다. 못 받으면 스티커 줄만 안 보인다 */
-let STK=[];const stkLoad=()=>STK.length||new Promise(z=>{const t=document.createElement('script');t.src='stickers.js?v=606e9dd1';t.onload=()=>{STK=window.EVER_STK||[];z()};t.onerror=()=>{t.remove();z()};document.head.append(t)});
+let STK=[];const stkLoad=()=>STK.length||new Promise(z=>{const t=document.createElement('script');t.src='stickers.js?v=c1358e86';t.onload=()=>{STK=window.EVER_STK||[];z()};t.onerror=()=>{t.remove();z()};document.head.append(t)});
 const stkU=(i,k)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="600" height="400" color="${k?'#111':'#fff'}" fill="${k?'#111':'#fff'}">${STK[i][1]}</svg>`);
 /* 스티커 칸(1080 기준 px). 옮기기 전에는 오른쪽 아래, 두 번째는 그 위. 보강만 한 날은 아래 글이 길어 조금 올린다 */
 const stkW=me=>me.h>1500?390:340,stkAt=(me,q)=>{const b=stkW(me),w=b*(q.s||1),h=w*2/3,m=(v,a,b)=>Math.min(b,Math.max(a,v));return{w,h,x:m(q.x==null?1032-w/2:q.x*1080,w/2,1080-w/2),y:m(q.y==null?(me.h>1500?1800:1030)-h/2-q.n*(b*2/3+10)-(me.run?0:130):q.y*me.h,h/2,me.h-h/2)}};
