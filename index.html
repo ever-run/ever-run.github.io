@@ -257,6 +257,11 @@ main section>:last-child{margin-bottom:0}
 @media(prefers-reduced-motion:no-preference){#hero .w,#main{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards}#main{animation-delay:.06s}}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 .df:empty{display:none}
+/* SNS 이미지 만들기 버튼 네 곳(오늘, 월간, 연간, 대회)을 하나로: 음영과 그림(사용자, 2027-01-01). 바탕이 희든 회색이든 보이게 한 단계 진하게 */
+#main :is([data-act=digest],[data-act=rdig]){min-height:54px;border-radius:14px;font-size:17px;background:light-dark(#e3dfd5,#3a3e47);box-shadow:inset 0 -2px 0 light-dark(#cdc8bb,#24272d)}
+#main :is([data-act=digest],[data-act=rdig])::before{content:"";display:inline-block;width:22px;height:22px;margin-right:8px;vertical-align:-5px;background:var(--acc);-webkit-mask:var(--pic) center/contain no-repeat;mask:var(--pic) center/contain no-repeat;--pic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Ccircle cx='8.500' cy='9.500' r='1.500'/%3E%3Cpath d='M4 18l5-5 3 3 4-5 4 5'/%3E%3C/svg%3E")}
+#main :is([data-act=digest],[data-act=rdig]):active{transform:translateY(1px);filter:brightness(.95)}
+@media(hover:hover){#main :is([data-act=digest],[data-act=rdig]):hover{filter:brightness(.95)}}
 </style>
 <body>
 <div id="gate"></div>
