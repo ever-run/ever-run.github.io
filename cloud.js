@@ -19,7 +19,9 @@ const pull=()=>pulling??=(async()=>{try{const r=await call('pull',{p_since:since
   if(r.ver!==ver){const v=r.ver;call('crew').then(x=>{crew=x;ver=v;crewSubs.forEach(f=>f(x));onceSubs.forEach(f=>f());onceSubs.clear()}).catch(()=>errSubs.forEach(f=>f(true)))}errSubs.forEach(f=>f(false));return r}finally{pulling=null}})();
 const tick=()=>{clearTimeout(timer);timer=setTimeout(async()=>{if(!document.hidden)await pull().catch(()=>errSubs.forEach(f=>f(true)));tick()},60000)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)pull().catch(()=>{})});
-async function save(c,i,data){const at=await call('save',{p_col:c,p_id:i,p_data:data});if(at)apply(c,i,data,stamp(at));fire(c)}
+async function save(c,i,data){const at=await call('save',{p_col:c,p_id:i,p_data:data});if(at)apply(c,i,data,stamp(at));
+ /* 서버가 이미 넣은 월목표를 지켜 값이 다를 수 있으니 설정은 저장된 것을 다시 받는다 */
+ if(c==='settings'){if(pulling)await pulling.catch(()=>{});const o=docs.get(K(c,i));if(o)o.at='';await pull().catch(()=>{})}fire(c)}
 const newId=()=>Date.now().toString(36)+[...crypto.getRandomValues(new Uint8Array(9))].map(x=>(x%36).toString(36)).join('');
 const snap=o=>({id:o.i,data:()=>structuredClone(o.data)}),list=(c,w)=>{const a=[];for(const o of docs.values())if(o.c===c&&o.data&&(!w||o.data[w[0]]===w[1]))a.push(snap(o));return{docs:a,empty:!a.length,metadata:{fromCache:false}}};
 const ref=(c,i)=>({id:i,set:d=>save(c,i,JSON.parse(JSON.stringify(d))),delete:()=>save(c,i,null),onSnapshot(cb){const f=()=>{const o=docs.get(K(c,i));cb({data:()=>o?.data?structuredClone(o.data):undefined,metadata:{fromCache:false}})},s={c,f};subs.add(s);f();return()=>subs.delete(s)}});
